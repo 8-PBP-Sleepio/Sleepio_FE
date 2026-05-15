@@ -1,0 +1,343 @@
+import 'package:flutter/material.dart';
+
+class RegisterPage extends StatefulWidget {
+  const RegisterPage({super.key});
+
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  static const Color darkBlueTop = Color(0xFF244FA8);
+  static const Color darkBlueBottom = Color(0xFF10295A);
+  static const Color buttonBlue = Color(0xFF315DBB);
+  static final RegExp _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+  final nameC = TextEditingController();
+  final emailC = TextEditingController();
+  final passwordC = TextEditingController();
+
+  String? nameError;
+  String? emailError;
+  String? passwordError;
+
+  bool obscurePassword = true;
+
+  @override
+  void initState() {
+    super.initState();
+    emailC.addListener(_handleEmailChanged);
+    passwordC.addListener(_handlePasswordChanged);
+  }
+
+  bool _isValidEmail(String email) {
+    return _emailRegex.hasMatch(email);
+  }
+
+  String? _validatePassword(String password) {
+    if (password.isEmpty) return 'Password is required';
+    if (password.length < 6) return 'Password minimum 6 characters';
+    return null;
+  }
+
+  void _handleEmailChanged() {
+    final email = emailC.text.trim();
+
+    setState(() {
+      if (emailError != null) {
+        emailError = email.isEmpty
+            ? 'Email is required'
+            : !_isValidEmail(email)
+            ? 'Email is invalid'
+            : null;
+      }
+    });
+  }
+
+  void _handlePasswordChanged() {
+    final password = passwordC.text;
+
+    setState(() {
+      if (passwordError != null) {
+        passwordError = _validatePassword(password);
+      }
+    });
+  }
+
+  bool validateFields() {
+    final name = nameC.text.trim();
+    final email = emailC.text.trim();
+    final password = passwordC.text;
+
+    setState(() {
+      nameError = name.isEmpty ? 'Name is required' : null;
+
+      emailError = email.isEmpty
+          ? 'Email is required'
+          : !_isValidEmail(email)
+          ? 'Email is invalid'
+          : null;
+
+      passwordError = _validatePassword(password);
+    });
+
+    return nameError == null && emailError == null && passwordError == null;
+  }
+
+  void register() {
+    FocusScope.of(context).unfocus();
+
+    if (validateFields()) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Register berhasil')));
+    }
+  }
+
+  @override
+  void dispose() {
+    nameC.dispose();
+    emailC.removeListener(_handleEmailChanged);
+    passwordC.removeListener(_handlePasswordChanged);
+    emailC.dispose();
+    passwordC.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final emailIsValid = _isValidEmail(emailC.text.trim());
+    final logoWidth = (MediaQuery.sizeOf(context).width - 76)
+        .clamp(230.0, 270.0)
+        .toDouble();
+
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        height: MediaQuery.of(context).size.height,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [darkBlueTop, darkBlueBottom],
+          ),
+        ),
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 38),
+            child: Column(
+              children: [
+                const SizedBox(height: 68),
+                Image.asset('assets/images/sleepio_logo.png', width: logoWidth),
+                const SizedBox(height: 36),
+                CustomInputField(
+                  controller: nameC,
+                  hintText: 'Name',
+                  prefixIcon: Icons.person_outline,
+                  hasError: nameError != null,
+                  suffixIcon: nameError != null ? Icons.error : null,
+                ),
+                if (nameError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: nameError!),
+                ],
+                const SizedBox(height: 14),
+                CustomInputField(
+                  controller: emailC,
+                  hintText: 'Email',
+                  prefixIcon: Icons.email_outlined,
+                  hasError: emailError != null,
+                  hasSuccess: emailError == null && emailIsValid,
+                  keyboardType: TextInputType.emailAddress,
+                  suffixIcon: emailError != null
+                      ? Icons.error
+                      : emailIsValid
+                      ? Icons.check_circle_outline
+                      : null,
+                ),
+                if (emailError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: emailError!),
+                ],
+                const SizedBox(height: 14),
+                CustomInputField(
+                  controller: passwordC,
+                  hintText: 'Password',
+                  prefixIcon: Icons.lock_outline,
+                  hasError: passwordError != null,
+                  obscureText: obscurePassword,
+                  suffixIcon: passwordError != null
+                      ? Icons.error
+                      : obscurePassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                  onSuffixTap: passwordError != null
+                      ? null
+                      : () {
+                          setState(() {
+                            obscurePassword = !obscurePassword;
+                          });
+                        },
+                ),
+                if (passwordError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: passwordError!),
+                ],
+                const SizedBox(height: 45),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton(
+                    onPressed: register,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: buttonBlue,
+                      foregroundColor: Colors.white,
+                      elevation: 5,
+                      shadowColor: Colors.black26,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: const Text(
+                      'REGISTER',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: .3,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CustomInputField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final IconData prefixIcon;
+  final IconData? suffixIcon;
+  final VoidCallback? onSuffixTap;
+  final bool obscureText;
+  final bool hasError;
+  final bool hasSuccess;
+  final TextInputType? keyboardType;
+
+  const CustomInputField({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    required this.prefixIcon,
+    this.suffixIcon,
+    this.onSuffixTap,
+    this.obscureText = false,
+    this.hasError = false,
+    this.hasSuccess = false,
+    this.keyboardType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      style: const TextStyle(
+        color: Color(0xFF1E3A5F),
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: const TextStyle(color: Color(0xFF7A869A), fontSize: 12),
+        filled: true,
+        fillColor: Colors.white,
+        prefixIcon: Icon(prefixIcon, size: 18, color: const Color(0xFF6C7890)),
+        suffixIcon: suffixIcon == null
+            ? null
+            : GestureDetector(
+                onTap: onSuffixTap,
+                child: Icon(
+                  suffixIcon,
+                  size: 18,
+                  color: hasError
+                      ? const Color(0xFFFF5C5C)
+                      : hasSuccess
+                      ? const Color(0xFF39C777)
+                      : const Color(0xFF6C7890),
+                ),
+              ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: BorderSide(
+            color: hasError
+                ? const Color(0xFFFF4D4D)
+                : hasSuccess
+                ? const Color(0xFF39C777)
+                : Colors.transparent,
+            width: hasSuccess ? 1.6 : 1.4,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: BorderSide(
+            color: hasError
+                ? const Color(0xFFFF4D4D)
+                : hasSuccess
+                ? const Color(0xFF39C777)
+                : Colors.white,
+            width: hasSuccess ? 1.6 : 1.4,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ErrorMessageBox extends StatelessWidget {
+  final String message;
+
+  const ErrorMessageBox({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFDCDC),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error, color: Color(0xFFFF5C5C), size: 15),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFFFF3B3B),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
