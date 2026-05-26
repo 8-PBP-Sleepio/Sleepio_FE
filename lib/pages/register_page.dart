@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import 'loading_page.dart';
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  const RegisterPage({super.key, this.initialEmail});
+
+  final String? initialEmail;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -20,12 +24,16 @@ class _RegisterPageState extends State<RegisterPage> {
   String? nameError;
   String? emailError;
   String? passwordError;
+  String? registerError;
 
   bool obscurePassword = true;
+  bool registerLoading = false;
 
   @override
   void initState() {
     super.initState();
+    emailC.text = widget.initialEmail ?? '';
+    nameC.addListener(_handleNameChanged);
     emailC.addListener(_handleEmailChanged);
     passwordC.addListener(_handlePasswordChanged);
   }
@@ -40,10 +48,23 @@ class _RegisterPageState extends State<RegisterPage> {
     return null;
   }
 
+  void _handleNameChanged() {
+    final name = nameC.text.trim();
+
+    setState(() {
+      if (registerError != null) registerError = null;
+      if (nameError != null) {
+        nameError = name.isEmpty ? 'Name is required' : null;
+      }
+    });
+  }
+
   void _handleEmailChanged() {
     final email = emailC.text.trim();
 
     setState(() {
+      if (registerError != null) registerError = null;
+
       if (emailError != null) {
         emailError = email.isEmpty
             ? 'Email is required'
@@ -58,6 +79,8 @@ class _RegisterPageState extends State<RegisterPage> {
     final password = passwordC.text;
 
     setState(() {
+      if (registerError != null) registerError = null;
+
       if (passwordError != null) {
         passwordError = _validatePassword(password);
       }
@@ -84,18 +107,64 @@ class _RegisterPageState extends State<RegisterPage> {
     return nameError == null && emailError == null && passwordError == null;
   }
 
-  void register() {
+  void _goToLoading(String successMessage) {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoadingPage(
+          showLoginSuccess: true,
+          loginSuccessMessage: successMessage,
+        ),
+      ),
+    );
+  }
+
+  Future<void> register() async {
+    if (registerLoading) return;
+
     FocusScope.of(context).unfocus();
 
-    if (validateFields()) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Register berhasil')));
+    if (!validateFields()) return;
+
+    setState(() {
+      registerLoading = true;
+      registerError = null;
+    });
+
+    try {
+      await AuthService.register(
+        name: nameC.text.trim(),
+        email: emailC.text.trim(),
+        password: passwordC.text,
+      );
+
+      if (!mounted) return;
+
+      _goToLoading('Register successful');
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        registerError = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        registerError = 'Register failed. Try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          registerLoading = false;
+        });
+      }
     }
   }
 
   @override
   void dispose() {
+    nameC.removeListener(_handleNameChanged);
     nameC.dispose();
     emailC.removeListener(_handleEmailChanged);
     passwordC.removeListener(_handlePasswordChanged);
@@ -183,31 +252,59 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: 8),
                   ErrorMessageBox(message: passwordError!),
                 ],
+                if (registerError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: registerError!),
+                ],
                 const SizedBox(height: 45),
                 SizedBox(
                   width: double.infinity,
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: register,
+                    onPressed: registerLoading ? null : register,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: buttonBlue,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: buttonBlue.withValues(
+                        alpha: 0.65,
+                      ),
+                      disabledForegroundColor: Colors.white,
                       elevation: 5,
                       shadowColor: Colors.black26,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    child: const Text(
-                      'REGISTER',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: .3,
-                      ),
-                    ),
+                    child: registerLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'REGISTER',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: .3,
+                            ),
+                          ),
                   ),
                 ),
+                if (registerLoading) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Connecting to server...',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 30),
               ],
             ),

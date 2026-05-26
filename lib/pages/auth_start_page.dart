@@ -5,79 +5,115 @@ import 'register_page.dart';
 class AuthStartPage extends StatelessWidget {
   const AuthStartPage({super.key});
 
-  static const Color darkBlue = Color(0xFF10295A);
+  static const Color darkBlueTop = Color(0xFF244FA8);
+  static const Color darkBlueBottom = Color(0xFF10295A);
   static const Color buttonBlue = Color(0xFF315DBB);
+
+  void _goToLogin(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+  }
+
+  void _goToRegister(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RegisterPage()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final logoWidth = (MediaQuery.sizeOf(context).width * 0.42)
+        .clamp(150.0, 190.0)
+        .toDouble();
+
     return Scaffold(
-      backgroundColor: darkBlue,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 38),
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
+      body: Container(
+        width: double.infinity,
+        height: MediaQuery.sizeOf(context).height,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [darkBlueTop, darkBlueBottom],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 38),
+            child: Column(
+              children: [
+                const SizedBox(height: 62),
 
-              Image.asset(
-                'assets/images/sleepio_logo.png',
-                width: 170,
-              ),
+                Image.asset(
+                  'assets/images/sleepio_logo.png',
+                  width: logoWidth,
+                  fit: BoxFit.contain,
+                ),
 
-              const Spacer(flex: 3),
+                const Spacer(),
 
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: buttonBlue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: buttonBlue,
+                      elevation: 5,
+                      shadowColor: Colors.black26,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () {
+                      _goToLogin(context);
+                    },
+                    child: const Text(
+                      'LOGIN',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: .3,
+                      ),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginPage()),
-                    );
-                  },
-                  child: const Text(
-                    'LOGIN',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
                 ),
-              ),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: buttonBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: buttonBlue,
+                      foregroundColor: Colors.white,
+                      elevation: 5,
+                      shadowColor: Colors.black26,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () {
+                      _goToRegister(context);
+                    },
+                    child: const Text(
+                      'REGISTER',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: .3,
+                      ),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const RegisterPage()),
-                    );
-                  },
-                  child: const Text(
-                    'REGISTER',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
                 ),
-              ),
 
-              const Spacer(),
-            ],
+                const SizedBox(height: 72),
+              ],
+            ),
           ),
         ),
       ),

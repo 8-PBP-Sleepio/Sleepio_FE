@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../services/auth_service.dart';
 import 'loading_page.dart';
+import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -29,11 +31,14 @@ class _LoginPageState extends State<LoginPage> {
 
   String? emailError;
   String? passwordError;
+  String? loginError;
   String? googleError;
 
   bool obscurePassword = true;
+  bool loginLoading = false;
   bool googleSignInReady = false;
   bool googleLoading = false;
+  bool showRegisterSuggestion = false;
 
   @override
   void initState() {
@@ -79,7 +84,7 @@ class _LoginPageState extends State<LoginPage> {
 
       setState(() {
         googleSignInReady = false;
-        googleError = 'Google login belum siap. Cek konfigurasi OAuth.';
+        googleError = 'Google login is not ready. Check OAuth configuration.';
       });
     }
   }
@@ -87,17 +92,17 @@ class _LoginPageState extends State<LoginPage> {
   String _googleErrorMessage(GoogleSignInException error) {
     switch (error.code) {
       case GoogleSignInExceptionCode.canceled:
-        return 'Login Google dibatalkan';
+        return 'Google login was canceled';
       case GoogleSignInExceptionCode.clientConfigurationError:
-        return 'Konfigurasi Google login belum benar. Cek OAuth client, SHA-1, dan package name.';
+        return 'Google login configuration is invalid. Check OAuth client, SHA-1, and package name.';
       case GoogleSignInExceptionCode.providerConfigurationError:
-        return 'Google Play Services atau konfigurasi provider belum siap.';
+        return 'Google Play Services or provider configuration is not ready.';
       case GoogleSignInExceptionCode.uiUnavailable:
-        return 'Tampilan Google login tidak tersedia di device ini.';
+        return 'Google login UI is unavailable on this device.';
       case GoogleSignInExceptionCode.interrupted:
-        return 'Login Google terhenti. Coba lagi.';
+        return 'Google login was interrupted. Try again.';
       default:
-        return error.description ?? 'Login Google gagal. Coba lagi.';
+        return error.description ?? 'Google login failed. Try again.';
     }
   }
 
@@ -105,6 +110,9 @@ class _LoginPageState extends State<LoginPage> {
     final email = emailC.text.trim();
 
     setState(() {
+      if (loginError != null) loginError = null;
+      if (showRegisterSuggestion) showRegisterSuggestion = false;
+
       if (emailError != null) {
         emailError = email.isEmpty
             ? 'Email is required'
@@ -119,6 +127,8 @@ class _LoginPageState extends State<LoginPage> {
     final password = passwordC.text;
 
     setState(() {
+      if (loginError != null) loginError = null;
+
       if (passwordError != null) {
         passwordError = _validatePassword(password);
       }
@@ -154,11 +164,74 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  void login() {
+  void _goToRegister() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RegisterPage(initialEmail: emailC.text.trim()),
+      ),
+    );
+  }
+
+  bool _isUnregisteredEmailError(AuthException error) {
+    final message = error.message.toLowerCase();
+
+    return message.contains('email not found') ||
+        message.contains('email is incorrect') ||
+        message.contains('email belum terdaftar') ||
+        message.contains('not registered');
+  }
+
+  Future<void> login() async {
+    if (loginLoading) return;
+
     FocusScope.of(context).unfocus();
 
-    if (validateFields()) {
-      _goToLoading('Login berhasil');
+    if (!validateFields()) return;
+
+    setState(() {
+      loginLoading = true;
+      loginError = null;
+      showRegisterSuggestion = false;
+    });
+
+    try {
+      await AuthService.login(
+        email: emailC.text.trim(),
+        password: passwordC.text,
+      );
+
+      if (!mounted) return;
+
+      _goToLoading('Login successful');
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      if (_isUnregisteredEmailError(error)) {
+        setState(() {
+          emailError = 'Email is not registered';
+          loginError = null;
+          showRegisterSuggestion = true;
+        });
+      } else {
+        setState(() {
+          loginError = error.message;
+          showRegisterSuggestion = false;
+        });
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        loginError = 'Login failed. Try again.';
+        showRegisterSuggestion = false;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          loginLoading = false;
+        });
+      }
     }
   }
 
@@ -181,34 +254,52 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!googleSignInReady) {
         setState(() {
-          googleError ??= 'Google login belum siap. Cek konfigurasi OAuth.';
+          googleError ??=
+              'Google login is not ready. Check OAuth configuration.';
         });
         return;
       }
 
       if (!_googleSignIn.supportsAuthenticate()) {
         setState(() {
-          googleError = 'Google login belum didukung di platform ini.';
+          googleError = 'Google login is not supported on this platform.';
         });
         return;
       }
 
-      await _googleSignIn.authenticate();
+      final account = await _googleSignIn.authenticate();
+      final idToken = account.authentication.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        setState(() {
+          googleError =
+              'Google did not return an ID token. Check the server client ID.';
+        });
+        return;
+      }
+
+      await AuthService.loginWithGoogle(idToken: idToken);
 
       if (!mounted) return;
 
-      _goToLoading('Login Google berhasil');
+      _goToLoading('Google login successful');
     } on GoogleSignInException catch (error) {
       if (!mounted) return;
 
       setState(() {
         googleError = _googleErrorMessage(error);
       });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = error.message;
+      });
     } catch (_) {
       if (!mounted) return;
 
       setState(() {
-        googleError = 'Login Google gagal. Coba lagi.';
+        googleError = 'Google login failed. Try again.';
       });
     } finally {
       if (mounted) {
@@ -271,6 +362,10 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 8),
                   ErrorMessageBox(message: emailError!),
                 ],
+                if (showRegisterSuggestion) ...[
+                  const SizedBox(height: 8),
+                  RegisterSuggestionBox(onRegister: _goToRegister),
+                ],
                 const SizedBox(height: 14),
                 CustomInputField(
                   controller: passwordC,
@@ -295,31 +390,59 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 8),
                   ErrorMessageBox(message: passwordError!),
                 ],
+                if (loginError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: loginError!),
+                ],
                 const SizedBox(height: 65),
                 SizedBox(
                   width: double.infinity,
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: login,
+                    onPressed: loginLoading ? null : login,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: buttonBlue,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: buttonBlue.withValues(
+                        alpha: 0.65,
+                      ),
+                      disabledForegroundColor: Colors.white,
                       elevation: 5,
                       shadowColor: Colors.black26,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-                    child: const Text(
-                      'LOGIN',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: .3,
-                      ),
-                    ),
+                    child: loginLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'LOGIN',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: .3,
+                            ),
+                          ),
                   ),
                 ),
+                if (loginLoading) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Connecting to server...',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 Row(
                   children: [
@@ -327,7 +450,7 @@ class _LoginPageState extends State<LoginPage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
-                        'ATAU',
+                        'OR',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.75),
                           fontSize: 11,
@@ -356,7 +479,7 @@ class _LoginPageState extends State<LoginPage> {
                           )
                         : const GoogleLogoMark(),
                     label: Text(
-                      googleLoading ? 'MENGHUBUNGKAN...' : 'LOGIN DENGAN GOOGLE',
+                      googleLoading ? 'CONNECTING...' : 'LOGIN WITH GOOGLE',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -530,6 +653,102 @@ class ErrorMessageBox extends StatelessWidget {
                 color: Color(0xFFFF3B3B),
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RegisterSuggestionBox extends StatelessWidget {
+  const RegisterSuggestionBox({super.key, required this.onRegister});
+
+  final VoidCallback onRegister;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF6F9FF),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFDCE6FF)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            offset: const Offset(0, 6),
+            blurRadius: 14,
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE6EEFF),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.person_add_alt_1,
+              color: _LoginPageState.buttonBlue,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'New to Sleepio?',
+                  style: TextStyle(
+                    color: Color(0xFF1E3A5F),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Create an account to continue.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Color(0xFF6C7890),
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 34,
+            child: ElevatedButton(
+              onPressed: onRegister,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _LoginPageState.buttonBlue,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 13),
+                minimumSize: const Size(84, 34),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(7),
+                ),
+              ),
+              child: const Text(
+                'REGISTER',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: .3,
+                ),
               ),
             ),
           ),
