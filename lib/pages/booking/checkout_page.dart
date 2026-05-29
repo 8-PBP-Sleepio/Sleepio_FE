@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../models/addon_model.dart';
 
 class CheckoutPage extends StatefulWidget {
+  final String bookingCode;
   final String roomName;
   final int nights;
   final int roomPrice;
@@ -15,10 +16,13 @@ class CheckoutPage extends StatefulWidget {
   final int totalPrice;
   final DateTime checkIn;
   final DateTime checkOut;
+  final String hotelName;
+  final String hotelAddress;
   final List<AddonModel> selectedAddons;
 
   const CheckoutPage({
     super.key,
+    required this.bookingCode,
     required this.roomName,
     required this.nights,
     required this.roomPrice,
@@ -26,6 +30,8 @@ class CheckoutPage extends StatefulWidget {
     required this.totalPrice,
     required this.checkIn,
     required this.checkOut,
+    required this.hotelName,
+    required this.hotelAddress,
     required this.selectedAddons,
   });
 

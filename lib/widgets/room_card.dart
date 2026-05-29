@@ -66,7 +66,9 @@ class RoomCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  currency.format(room.price),
+                  currency.format(
+                    room.pricePerNight,
+                  ), // ← ganti price → pricePerNight
                   style: const TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
