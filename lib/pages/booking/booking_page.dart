@@ -62,17 +62,9 @@ class _BookingPageState extends State<BookingPage> {
 
     // Coba satu per satu
     try {
-      print("=== TEST 1: Ambil Rooms ===");
       final roomsData = await RoomClient.fetchAll();
-      print("✅ Rooms berhasil: ${roomsData.length} kamar");
-
-      print("=== TEST 2: Ambil Addons ===");
       final addonsData = await AddonClient.fetchAll();
-      print("✅ Addons berhasil: ${addonsData.length} addon");
-
-      print("=== TEST 3: Ambil Hotel ID 2 ===");
       final hotelData = await HotelClient.getHotel(2);
-      print("✅ Hotel berhasil: ${hotelData?.name ?? 'null'}");
 
       setState(() {
         rooms = roomsData;
@@ -92,18 +84,18 @@ class _BookingPageState extends State<BookingPage> {
       }
 
       // Set fallback biar tetap bisa booking
-      setState(() {
-        isLoading = false;
-        currentHotel = HotelModel(
-          id: 1,
-          name: "The Langham, Jakarta",
-          description: "",
-          address: "Thamrin, Central Jakarta",
-          city: "Jakarta",
-          thumbnail: null,
-          averageRating: 4.5,
-        );
-      });
+      // setState(() {
+      //   isLoading = false;
+      //   currentHotel = HotelModel(
+      //     id: 1,
+      //     name: "The Langham, Jakarta",
+      //     description: "",
+      //     address: "Thamrin, Central Jakarta",
+      //     city: "Jakarta",
+      //     thumbnail: null,
+      //     averageRating: 4.5,
+      //   );
+      // });
     }
   }
 
@@ -647,7 +639,7 @@ class _BookingPageState extends State<BookingPage> {
             MaterialPageRoute(
               builder: (_) => CheckoutPage(
                 bookingCode: bookingData['booking_code'],
-                roomName: rooms[selectedRoom].title,
+                roomName: rooms[selectedRoom].roomTypeName,
                 nights: nights,
                 roomPrice: rooms[selectedRoom].pricePerNight * nights,
                 addonPrice: addonTotal,
@@ -910,38 +902,6 @@ class _BookingPageState extends State<BookingPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
-
-                        // Guest Section
-                        _sectionHeader(Icons.people_outline, "Guest"),
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xffF5F5F5),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<int>(
-                              value: guestTotal,
-                              isExpanded: true,
-                              items: [1, 2, 3, 4, 5, 6].map((value) {
-                                return DropdownMenuItem(
-                                  value: value,
-                                  child: Text(
-                                    "$value Guest${value > 1 ? 's' : ''}",
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (value) {
-                                setState(() {
-                                  guestTotal = value ?? 2;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
                         // Room Type Section
                         _sectionHeader(Icons.bed_outlined, "Room Type"),
                         const SizedBox(height: 10),

@@ -1,6 +1,6 @@
+// lib/widgets/room_card.dart
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
 import '../models/room_model.dart';
 import '../theme/app_colors.dart';
 
@@ -23,6 +23,7 @@ class RoomCard extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -42,8 +43,9 @@ class RoomCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // 🔥 TAMPILKAN ROOM TYPE NAME
                   Text(
-                    room.title,
+                    room.roomTypeName, // ← Standard, Deluxe, Suite, dll
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
@@ -52,6 +54,8 @@ class RoomCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     room.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.black54,
                       fontSize: 12,
@@ -66,9 +70,7 @@ class RoomCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  currency.format(
-                    room.pricePerNight,
-                  ), // ← ganti price → pricePerNight
+                  currency.format(room.pricePerNight),
                   style: const TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
