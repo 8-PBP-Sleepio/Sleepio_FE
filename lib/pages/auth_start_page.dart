@@ -14,21 +14,21 @@ class AuthStartPage extends StatelessWidget {
       backgroundColor: darkBlue,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 28),
           child: Column(
             children: [
               const Spacer(flex: 2),
 
               Image.asset(
                 'assets/images/sleepio_logo.png',
-                width: 170,
+                width: 136,
               ),
 
               const Spacer(flex: 3),
 
               SizedBox(
                 width: double.infinity,
-                height: 44,
+                height: 40,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -50,11 +50,11 @@ class AuthStartPage extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               SizedBox(
                 width: double.infinity,
-                height: 44,
+                height: 40,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: buttonBlue,

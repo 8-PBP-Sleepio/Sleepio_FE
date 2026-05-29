@@ -34,9 +34,9 @@ class _HomePageState extends State<HomePage> {
                 const Icon(
                   Icons.check_circle_outline,
                   color: Colors.white,
-                  size: 20,
+                  size: 18,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     widget.loginSuccessMessage,
@@ -47,7 +47,7 @@ class _HomePageState extends State<HomePage> {
             ),
             backgroundColor: successGreen,
             behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(18),
+            margin: const EdgeInsets.all(14),
             duration: const Duration(seconds: 2),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
@@ -77,7 +77,7 @@ class _HomePageState extends State<HomePage> {
               'Home Page',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 26,
+                fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
             ),

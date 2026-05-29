@@ -108,7 +108,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final emailIsValid = _isValidEmail(emailC.text.trim());
     final logoWidth = (MediaQuery.sizeOf(context).width - 76)
-        .clamp(230.0, 270.0)
+        .clamp(185.0, 220.0)
         .toDouble();
 
     return Scaffold(
@@ -124,12 +124,12 @@ class _RegisterPageState extends State<RegisterPage> {
         ),
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 38),
+            padding: const EdgeInsets.symmetric(horizontal: 28),
             child: Column(
               children: [
-                const SizedBox(height: 68),
+                const SizedBox(height: 44),
                 Image.asset('assets/images/sleepio_logo.png', width: logoWidth),
-                const SizedBox(height: 36),
+                const SizedBox(height: 26),
                 CustomInputField(
                   controller: nameC,
                   hintText: 'Name',
@@ -138,10 +138,10 @@ class _RegisterPageState extends State<RegisterPage> {
                   suffixIcon: nameError != null ? Icons.error : null,
                 ),
                 if (nameError != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   ErrorMessageBox(message: nameError!),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 11),
                 CustomInputField(
                   controller: emailC,
                   hintText: 'Email',
@@ -156,10 +156,10 @@ class _RegisterPageState extends State<RegisterPage> {
                       : null,
                 ),
                 if (emailError != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   ErrorMessageBox(message: emailError!),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 11),
                 CustomInputField(
                   controller: passwordC,
                   hintText: 'Password',
@@ -180,13 +180,13 @@ class _RegisterPageState extends State<RegisterPage> {
                         },
                 ),
                 if (passwordError != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   ErrorMessageBox(message: passwordError!),
                 ],
-                const SizedBox(height: 45),
+                const SizedBox(height: 34),
                 SizedBox(
                   width: double.infinity,
-                  height: 44,
+                  height: 40,
                   child: ElevatedButton(
                     onPressed: register,
                     style: ElevatedButton.styleFrom(
@@ -201,14 +201,14 @@ class _RegisterPageState extends State<RegisterPage> {
                     child: const Text(
                       'REGISTER',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                         letterSpacing: .3,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 22),
               ],
             ),
           ),
@@ -250,22 +250,22 @@ class CustomInputField extends StatelessWidget {
       keyboardType: keyboardType,
       style: const TextStyle(
         color: Color(0xFF1E3A5F),
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: FontWeight.w500,
       ),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFF7A869A), fontSize: 12),
+        hintStyle: const TextStyle(color: Color(0xFF7A869A), fontSize: 11),
         filled: true,
         fillColor: Colors.white,
-        prefixIcon: Icon(prefixIcon, size: 18, color: const Color(0xFF6C7890)),
+        prefixIcon: Icon(prefixIcon, size: 16, color: const Color(0xFF6C7890)),
         suffixIcon: suffixIcon == null
             ? null
             : GestureDetector(
                 onTap: onSuffixTap,
                 child: Icon(
                   suffixIcon,
-                  size: 18,
+                  size: 16,
                   color: hasError
                       ? const Color(0xFFFF5C5C)
                       : hasSuccess
@@ -274,8 +274,8 @@ class CustomInputField extends StatelessWidget {
                 ),
               ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
+          horizontal: 12,
+          vertical: 11,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
@@ -317,21 +317,21 @@ class ErrorMessageBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
       decoration: BoxDecoration(
         color: const Color(0xFFFFDCDC),
         borderRadius: BorderRadius.circular(7),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error, color: Color(0xFFFF5C5C), size: 15),
-          const SizedBox(width: 7),
+          const Icon(Icons.error, color: Color(0xFFFF5C5C), size: 13),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
                 color: Color(0xFFFF3B3B),
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
             ),
