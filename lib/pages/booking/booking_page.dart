@@ -4,15 +4,18 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../models/addon_model.dart';
-import '../../models/room_model.dart';
 import '../../models/hotel_model.dart';
+import '../../models/room_type_model.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/addon_card.dart';
-import '../../widgets/room_card.dart';
-import '../../client/room_client.dart';
+import '../../widgets/room_type_card.dart';
 import '../../client/addon_client.dart';
 import '../../client/booking_client.dart';
 import '../../client/hotel_client.dart';
+import '../../client/room_type_client.dart';
+import '../../client/room_client.dart';
+import '../../models/room_model.dart';
+
 import 'checkout_page.dart';
 
 class BookingPage extends StatefulWidget {
@@ -30,14 +33,14 @@ class _BookingPageState extends State<BookingPage> {
   static const Color secondaryBlue = AppColors.secondary;
   static const Color orange = Color(0xffD96B2C);
 
-  int selectedRoom = 0;
   int guestTotal = 2;
 
   DateTime? checkIn;
   DateTime? checkOut;
 
   // State untuk data dari API
-  List<RoomModel> rooms = [];
+  List<RoomTypeModel> roomTypes = [];
+  int selectedRoomType = 0;
   List<AddonModel> addons = [];
   HotelModel? currentHotel;
   bool isLoading = true;
@@ -60,42 +63,32 @@ class _BookingPageState extends State<BookingPage> {
       isLoading = true;
     });
 
-    // Coba satu per satu
     try {
-      final roomsData = await RoomClient.fetchAll();
-      final addonsData = await AddonClient.fetchAll();
-      final hotelData = await HotelClient.getHotel(2);
+      final results = await Future.wait([
+        RoomTypeClient.getRoomTypesByHotel(1),
+        AddonClient.fetchAll(),
+        HotelClient.getHotel(1),
+      ]);
+
+      final roomTypesData = results[0] as List<RoomTypeModel>;
+      final addonsData = results[1] as List<AddonModel>;
+      final hotelData = results[2] as HotelModel?;
+
+      print("✅ Room Types: ${roomTypesData.length}");
+      print("✅ Addons: ${addonsData.length}");
+      print("✅ Hotel: ${hotelData?.name}");
 
       setState(() {
-        rooms = roomsData;
+        roomTypes = roomTypesData;
         addons = addonsData;
         currentHotel = hotelData;
-        selectedRoom = 0;
         isLoading = false;
       });
     } catch (e) {
-      print("❌ ERROR DI LOADDATA: $e");
-
-      // Tampilkan error ke user
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
-        );
-      }
-
-      // Set fallback biar tetap bisa booking
-      // setState(() {
-      //   isLoading = false;
-      //   currentHotel = HotelModel(
-      //     id: 1,
-      //     name: "The Langham, Jakarta",
-      //     description: "",
-      //     address: "Thamrin, Central Jakarta",
-      //     city: "Jakarta",
-      //     thumbnail: null,
-      //     averageRating: 4.5,
-      //   );
-      // });
+      print("❌ ERROR: $e");
+      setState(() {
+        isLoading = false;
+      });
     }
   }
 
@@ -117,9 +110,9 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   int get totalPrice {
-    if (rooms.isEmpty) return 0;
+    if (roomTypes.isEmpty) return 0;
     final roomTotal =
-        rooms[selectedRoom].pricePerNight * (nights == 0 ? 1 : nights);
+        roomTypes[selectedRoomType].minPrice * (nights == 0 ? 1 : nights);
     return roomTotal + addonTotal;
   }
 
@@ -584,22 +577,10 @@ class _BookingPageState extends State<BookingPage> {
       return;
     }
 
-    if (rooms.isEmpty) {
+    if (roomTypes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("No rooms available"),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-
-    // Validasi available room
-    final selectedRoomData = rooms[selectedRoom];
-    if (selectedRoomData.availableRoom <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("This room is not available for selected dates"),
+          content: Text("No room types available"),
           backgroundColor: Colors.red,
         ),
       );
@@ -618,9 +599,15 @@ class _BookingPageState extends State<BookingPage> {
 
     try {
       final selectedAddons = addons.where((a) => a.qty > 0).toList();
+      final selectedRoomTypeData = roomTypes[selectedRoomType];
+
+      // 🔥 CEK sampleRoomId
+      if (selectedRoomTypeData.sampleRoomId == 0) {
+        throw Exception("No room available for ${selectedRoomTypeData.name}");
+      }
 
       final response = await BookingClient.create(
-        roomId: rooms[selectedRoom].id,
+        roomId: selectedRoomTypeData.sampleRoomId, // 🔥 PAKAI sampleRoomId
         checkIn: checkIn!,
         checkOut: checkOut!,
         guestTotal: guestTotal,
@@ -639,9 +626,9 @@ class _BookingPageState extends State<BookingPage> {
             MaterialPageRoute(
               builder: (_) => CheckoutPage(
                 bookingCode: bookingData['booking_code'],
-                roomName: rooms[selectedRoom].roomTypeName,
+                roomName: selectedRoomTypeData.name,
                 nights: nights,
-                roomPrice: rooms[selectedRoom].pricePerNight * nights,
+                roomPrice: selectedRoomTypeData.minPrice * nights,
                 addonPrice: addonTotal,
                 totalPrice: totalPrice,
                 checkIn: checkIn!,
@@ -708,8 +695,7 @@ class _BookingPageState extends State<BookingPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Hotel Info - LANGSUNG TAMPIL
-                        // Di bagian Hotel Info, ganti dengan:
+                        // Hotel Info
                         Row(
                           children: [
                             ClipRRect(
@@ -902,20 +888,52 @@ class _BookingPageState extends State<BookingPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+
+                        // Guest Section
+                        _sectionHeader(Icons.people_outline, "Guest"),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xffF5F5F5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<int>(
+                              value: guestTotal,
+                              isExpanded: true,
+                              items: [1, 2, 3, 4, 5, 6].map((value) {
+                                return DropdownMenuItem(
+                                  value: value,
+                                  child: Text(
+                                    "$value Guest${value > 1 ? 's' : ''}",
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (value) {
+                                setState(() {
+                                  guestTotal = value ?? 2;
+                                });
+                              },
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
                         // Room Type Section
                         _sectionHeader(Icons.bed_outlined, "Room Type"),
                         const SizedBox(height: 10),
                         ListView.builder(
-                          itemCount: rooms.length,
+                          itemCount: roomTypes.length,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
-                            return RoomCard(
-                              room: rooms[index],
-                              isSelected: selectedRoom == index,
+                            return RoomTypeCard(
+                              roomType: roomTypes[index],
+                              isSelected: selectedRoomType == index,
                               onTap: () {
                                 setState(() {
-                                  selectedRoom = index;
+                                  selectedRoomType = index;
                                 });
                               },
                             );
