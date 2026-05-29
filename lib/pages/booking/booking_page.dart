@@ -60,23 +60,19 @@ class _BookingPageState extends State<BookingPage> {
       isLoading = true;
     });
 
+    // Coba satu per satu
     try {
+      print("=== TEST 1: Ambil Rooms ===");
       final roomsData = await RoomClient.fetchAll();
+      print("✅ Rooms berhasil: ${roomsData.length} kamar");
+
+      print("=== TEST 2: Ambil Addons ===");
       final addonsData = await AddonClient.fetchAll();
+      print("✅ Addons berhasil: ${addonsData.length} addon");
 
-      print("✅ FINAL Rooms: ${roomsData.length}");
-      print("✅ FINAL Addons: ${addonsData.length}");
-
-      // Hardcode hotel
-      final hotelData = HotelModel(
-        id: 1,
-        name: "Morissette, Armstrong and Collier Hotel",
-        description: "",
-        address: "964 Ardith Ports Suite 326",
-        city: "Bandung",
-        thumbnail: null,
-        averageRating: 4.5,
-      );
+      print("=== TEST 3: Ambil Hotel ID 2 ===");
+      final hotelData = await HotelClient.getHotel(2);
+      print("✅ Hotel berhasil: ${hotelData?.name ?? 'null'}");
 
       setState(() {
         rooms = roomsData;
@@ -86,9 +82,27 @@ class _BookingPageState extends State<BookingPage> {
         isLoading = false;
       });
     } catch (e) {
-      print("❌ Error: $e");
+      print("❌ ERROR DI LOADDATA: $e");
+
+      // Tampilkan error ke user
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+        );
+      }
+
+      // Set fallback biar tetap bisa booking
       setState(() {
         isLoading = false;
+        currentHotel = HotelModel(
+          id: 1,
+          name: "The Langham, Jakarta",
+          description: "",
+          address: "Thamrin, Central Jakarta",
+          city: "Jakarta",
+          thumbnail: null,
+          averageRating: 4.5,
+        );
       });
     }
   }
