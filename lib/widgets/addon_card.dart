@@ -19,16 +19,27 @@ class AddonCard extends StatelessWidget {
   IconData get _icon {
     final title = addon.title.toLowerCase();
 
+    // 🔥 MAPPING BERDASARKAN NAMA DARI DATABASE
     if (title.contains('breakfast')) {
       return Icons.restaurant;
     }
-
+    if (title.contains('airport') || title.contains('pickup')) {
+      return Icons.flight_takeoff;
+    }
+    if (title.contains('extra bed')) {
+      return Icons.bed;
+    }
+    if (title.contains('late checkout')) {
+      return Icons.timer_outlined;
+    }
+    if (title.contains('romantic')) {
+      return Icons.favorite_border;
+    }
+    if (title.contains('laundry')) {
+      return Icons.local_laundry_service;
+    }
     if (title.contains('massage')) {
       return Icons.spa_outlined;
-    }
-
-    if (title.contains('checkout')) {
-      return Icons.timer_outlined;
     }
 
     return Icons.add_circle_outline;
@@ -38,16 +49,24 @@ class AddonCard extends StatelessWidget {
     final title = addon.title.toLowerCase();
     final price = currency.format(addon.price);
 
+    // 🔥 FORMAT LABEL BERDASARKAN TIPE ADDON
     if (title.contains('breakfast')) {
       return '$price / person';
     }
-
-    if (title.contains('massage')) {
-      return '$price / hour';
+    if (title.contains('airport') || title.contains('pickup')) {
+      return '$price / car';
     }
-
-    if (title.contains('checkout')) {
+    if (title.contains('extra bed')) {
+      return '$price / night';
+    }
+    if (title.contains('late checkout')) {
       return '$price (until 4 PM)';
+    }
+    if (title.contains('romantic')) {
+      return '$price / room';
+    }
+    if (title.contains('laundry')) {
+      return '$price / kg';
     }
 
     return price;
@@ -60,33 +79,25 @@ class AddonCard extends StatelessWidget {
       symbol: 'Rp ',
       decimalDigits: 0,
     );
+
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-
         border: Border.all(color: Colors.grey.shade300),
       ),
-
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
         children: [
           SizedBox(
             width: 34,
             child: Icon(_icon, color: AppColors.primary, size: 22),
           ),
-
           const SizedBox(width: 8),
-
-          // LEFT
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
                 Text(
                   addon.title,
@@ -95,9 +106,7 @@ class AddonCard extends StatelessWidget {
                     fontSize: 13,
                   ),
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
                   _priceLabel(currency),
                   style: const TextStyle(color: Colors.grey, fontSize: 11),
@@ -105,42 +114,32 @@ class AddonCard extends StatelessWidget {
               ],
             ),
           ),
-
           const SizedBox(width: 8),
-
-          // RIGHT
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
             ),
-
             child: Row(
               children: [
                 GestureDetector(
                   onTap: onRemove,
-
                   child: Container(
                     width: 22,
                     height: 22,
-
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
                     ),
-
                     child: const Icon(Icons.remove, size: 14),
                   ),
                 ),
-
                 SizedBox(
                   width: 26,
-
                   child: Center(
                     child: Text(
-                      "${NumberFormat('#.###').format(addon.qty)}",
+                      "${addon.qty}",
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
@@ -148,19 +147,15 @@ class AddonCard extends StatelessWidget {
                     ),
                   ),
                 ),
-
                 GestureDetector(
                   onTap: onAdd,
-
                   child: Container(
                     width: 22,
                     height: 22,
-
                     decoration: const BoxDecoration(
                       color: AppColors.primary,
                       shape: BoxShape.circle,
                     ),
-
                     child: const Icon(Icons.add, color: Colors.white, size: 14),
                   ),
                 ),

@@ -45,9 +45,9 @@ class BookingModel {
     checkOut: DateTime.parse(json["check_out"]),
     totalNight: json["total_night"],
     guestTotal: json["guest_total"],
-    subtotal: json["subtotal"],
-    adminFee: json["admin_fee"],
-    totalPrice: json["total_price"],
+    subtotal: _toInt(json["subtotal"]), // ← TAMBAHKAN PARSING
+    adminFee: _toInt(json["admin_fee"]), // ← TAMBAHKAN PARSING
+    totalPrice: _toInt(json["total_price"]), // ← TAMBAHKAN PARSING
     status: json["status"],
     qrCode: json["qr_code"],
     pdfReceipt: json["pdf_receipt"],
@@ -57,6 +57,19 @@ class BookingModel {
               .toList()
         : [],
   );
+
+  // 🔥 FUNGSI HELPER UNTUK PARSE STRING KE INT
+  static int _toInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      // Hilangkan titik dan koma, lalu parse
+      final cleanValue = value.replaceAll('.', '').replaceAll(',', '');
+      return int.parse(double.parse(cleanValue).toStringAsFixed(0));
+    }
+    if (value is double) return value.toInt();
+    return 0;
+  }
 }
 
 class BookingAddonModel {
@@ -82,7 +95,17 @@ class BookingAddonModel {
         bookingId: json["booking_id"],
         addonId: json["addon_id"],
         quantity: json["qty"],
-        subtotal: json["subtotal"],
+        subtotal: _toInt(json["subtotal"]), // ← TAMBAHKAN PARSING
         addonName: json["addon_name"],
       );
+
+  static int _toInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is String) {
+      final cleanValue = value.replaceAll('.', '').replaceAll(',', '');
+      return int.parse(double.parse(cleanValue).toStringAsFixed(0));
+    }
+    return 0;
+  }
 }

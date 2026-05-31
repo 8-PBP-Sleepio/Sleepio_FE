@@ -64,26 +64,37 @@ class _BookingPageState extends State<BookingPage> {
     });
 
     try {
-      final results = await Future.wait([
-        RoomTypeClient.getRoomTypesByHotel(1),
-        AddonClient.fetchAll(),
-        HotelClient.getHotel(1),
-      ]);
+      final roomTypesData = await RoomTypeClient.getRoomTypesByHotel(1);
+      final addonsData = await AddonClient.fetchAll();
+      final hotelData = await HotelClient.getHotel(1);
 
-      final roomTypesData = results[0] as List<RoomTypeModel>;
-      final addonsData = results[1] as List<AddonModel>;
-      final hotelData = results[2] as HotelModel?;
+      // 🔥 TAMBAHKAN FILTER INI
+      final availableRoomTypes = roomTypesData.where((rt) {
+        return rt.capacity >= guestTotal && rt.availableRooms > 0;
+      }).toList();
 
-      print("✅ Room Types: ${roomTypesData.length}");
-      print("✅ Addons: ${addonsData.length}");
-      print("✅ Hotel: ${hotelData?.name}");
+      print("✅ All Room Types: ${roomTypesData.length}");
+      print("✅ Available for $guestTotal guests: ${availableRoomTypes.length}");
 
+      // 🔥 PAKAI availableRoomTypes, BUKAN roomTypesData
       setState(() {
-        roomTypes = roomTypesData;
+        roomTypes = availableRoomTypes;
         addons = addonsData;
         currentHotel = hotelData;
         isLoading = false;
       });
+
+      // Tampilkan error jika tidak ada kamar
+      if (availableRoomTypes.isEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "No rooms available for $guestTotal guests. Please reduce number of guests.",
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } catch (e) {
       print("❌ ERROR: $e");
       setState(() {
@@ -914,6 +925,7 @@ class _BookingPageState extends State<BookingPage> {
                                 setState(() {
                                   guestTotal = value ?? 2;
                                 });
+                                loadData();
                               },
                             ),
                           ),
@@ -936,6 +948,7 @@ class _BookingPageState extends State<BookingPage> {
                                   selectedRoomType = index;
                                 });
                               },
+                              guestTotal: guestTotal,
                             );
                           },
                         ),

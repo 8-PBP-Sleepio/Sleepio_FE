@@ -183,44 +183,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
+                  // Di CheckoutPage, ganti bagian Row hotel:
                   Row(
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-
                         child: Container(
                           width: 72,
                           height: 72,
-
                           color: Colors.grey.shade300,
-
                           child: const Icon(Icons.hotel, size: 36),
                         ),
                       ),
-
                       const SizedBox(width: 12),
-
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-
                           children: [
                             Text(
-                              "The Langham, Jakarta",
-
-                              style: TextStyle(
+                              widget.hotelName, // ← PAKAI DARI PARAMETER
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-
                                 fontSize: 18,
                               ),
                             ),
-
-                            SizedBox(height: 4),
-
+                            const SizedBox(height: 4),
                             Text(
-                              "Thamrin, Central Jakarta",
-
-                              style: TextStyle(color: Colors.grey),
+                              widget.hotelAddress, // ← PAKAI DARI PARAMETER
+                              style: const TextStyle(color: Colors.grey),
                             ),
                           ],
                         ),
