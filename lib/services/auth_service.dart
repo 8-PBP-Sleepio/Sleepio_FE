@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class AuthSession {
@@ -30,23 +29,8 @@ class AuthException implements Exception {
 class AuthService {
   AuthService._();
 
-  static const String _configuredBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-  );
-
+  static const String baseUrl = 'http://192.168.94.100:8000/api';
   static AuthSession? currentSession;
-
-  static String get baseUrl {
-    if (_configuredBaseUrl.isNotEmpty) {
-      return _trimTrailingSlash(_configuredBaseUrl);
-    }
-
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api';
-    }
-
-    return 'http://127.0.0.1:8000/api';
-  }
 
   static Map<String, String> get jsonHeaders => const {
     'Accept': 'application/json',
@@ -163,7 +147,9 @@ class AuthService {
       currentSession = session;
       return session;
     } on TimeoutException {
-      throw const AuthException('Koneksi ke server timeout. Coba lagi.');
+      throw AuthException(
+        'Koneksi ke server timeout di $baseUrl. Cek alamat API atau backend.',
+      );
     } on http.ClientException {
       throw AuthException(
         'Tidak bisa terhubung ke server. Pastikan backend berjalan di $baseUrl.',
@@ -217,10 +203,5 @@ class AuthService {
     }
 
     return null;
-  }
-
-  static String _trimTrailingSlash(String value) {
-    if (value.endsWith('/')) return value.substring(0, value.length - 1);
-    return value;
   }
 }
