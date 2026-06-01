@@ -47,68 +47,56 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void showConfirmDialog() {
     showDialog(
       context: context,
-
       barrierDismissible: false,
-
       builder: (context) {
         return Dialog(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-
           child: Padding(
             padding: const EdgeInsets.all(24),
-
             child: Column(
               mainAxisSize: MainAxisSize.min,
-
               children: [
                 const Text(
                   "Confirm Payment?",
-
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-
                 const SizedBox(height: 24),
-
                 Container(
                   width: 90,
                   height: 90,
-
                   decoration: const BoxDecoration(
                     color: Color(0xffB9F07E),
-
                     shape: BoxShape.circle,
                   ),
-
                   child: const Icon(Icons.check, size: 50, color: Colors.white),
                 ),
-
                 const SizedBox(height: 28),
-
                 SizedBox(
                   width: double.infinity,
                   height: 55,
-
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryBlue,
-
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-
                     onPressed: () {
                       Navigator.pop(context);
+
+                      // 🔥 HITUNG ULANG TOTAL DENGAN ADMIN FEE (2%)
+                      final adminFee = (widget.totalPrice * 0.02).round();
+                      final grandTotal = widget.totalPrice + adminFee;
 
                       if (selectedPayment == "QRIS") {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (_) => QRISPaymentPage(
-                              totalPrice: widget.totalPrice,
-                              hotelName: "The Langham, Jakarta",
+                              totalPrice: grandTotal, // ← PAKAI grandTotal
+                              hotelName: widget.hotelName,
                               roomName: widget.roomName,
                               nights: widget.nights,
                               checkIn: widget.checkIn,
@@ -122,10 +110,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => BankTransferPage(
-                              totalPrice: widget.totalPrice,
+                              totalPrice: grandTotal, // ← PAKAI grandTotal
                               nights: widget.nights,
                               roomName: widget.roomName,
-                              hotelName: "The Langham, Jakarta",
+                              hotelName: widget.hotelName,
                               checkIn: widget.checkIn,
                               checkOut: widget.checkOut,
                               selectedAddons: widget.selectedAddons,
@@ -134,13 +122,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         );
                       }
                     },
-
                     child: const Text(
                       "Confirm",
-
                       style: TextStyle(
                         color: Colors.white,
-
                         fontWeight: FontWeight.bold,
                       ),
                     ),

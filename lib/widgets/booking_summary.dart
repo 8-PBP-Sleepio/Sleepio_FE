@@ -34,6 +34,9 @@ class BookingSummary extends StatelessWidget {
       decimalDigits: 0,
     );
 
+    final int adminFee = (totalPrice * 0.02).round();
+    final int grandTotal = totalPrice + adminFee;
+
     return Container(
       padding: const EdgeInsets.all(14),
 
@@ -153,15 +156,23 @@ class BookingSummary extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          _priceRow("Price", currency.format(roomPrice)),
+          _priceRow("Room Price", currency.format(roomPrice)),
 
           const SizedBox(height: 8),
 
-          _priceRow("Admin fee", currency.format(10000)),
+          _priceRow("Add-ons", currency.format(addonPrice)),
 
           const SizedBox(height: 8),
 
-          _priceRow("Total price", currency.format(totalPrice), isBold: true),
+          _priceRow("Subtotal", currency.format(totalPrice)),
+
+          const SizedBox(height: 8),
+
+          _priceRow("Admin Fee", currency.format(adminFee)),
+
+          const SizedBox(height: 8),
+
+          _priceRow("Total Price", currency.format(grandTotal), isBold: true),
         ],
       ),
     );
