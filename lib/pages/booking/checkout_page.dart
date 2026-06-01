@@ -86,7 +86,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     onPressed: () {
                       Navigator.pop(context);
 
-                      // 🔥 HITUNG ULANG TOTAL DENGAN ADMIN FEE (2%)
                       final adminFee = (widget.totalPrice * 0.02).round();
                       final grandTotal = widget.totalPrice + adminFee;
 
@@ -95,7 +94,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => QRISPaymentPage(
-                              totalPrice: grandTotal, // ← PAKAI grandTotal
+                              totalPrice: grandTotal,
                               hotelName: widget.hotelName,
                               roomName: widget.roomName,
                               nights: widget.nights,
@@ -110,7 +109,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => BankTransferPage(
-                              totalPrice: grandTotal, // ← PAKAI grandTotal
+                              totalPrice: grandTotal,
                               nights: widget.nights,
                               roomName: widget.roomName,
                               hotelName: widget.hotelName,

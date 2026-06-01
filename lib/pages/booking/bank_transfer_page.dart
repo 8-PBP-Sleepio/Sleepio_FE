@@ -24,13 +24,13 @@ class BankTransferPage extends StatefulWidget {
     required this.checkOut,
     required this.selectedAddons,
   });
+
   @override
   State<BankTransferPage> createState() => _BankTransferPageState();
 }
 
 class _BankTransferPageState extends State<BankTransferPage> {
   int seconds = 10;
-
   Timer? timer;
 
   @override
@@ -50,7 +50,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
             builder: (_) => PaymentSuccessPage(
               bookingCode: "#INV-20260413-001",
               totalPrice: widget.totalPrice,
-              hotelName: widget.hotelName,
+              hotelName: widget.hotelName, // ← PAKAI DARI PARAMETER
               roomName: widget.roomName,
               nights: widget.nights,
               checkIn: widget.checkIn,
@@ -76,11 +76,9 @@ class _BankTransferPageState extends State<BankTransferPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xffFAFAFA),
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(18),
-
           child: Column(
             children: [
               const SizedBox(height: 14),
@@ -91,19 +89,15 @@ class _BankTransferPageState extends State<BankTransferPage> {
                   horizontal: 14,
                   vertical: 8,
                 ),
-
                 decoration: BoxDecoration(
                   color: const Color(0xffF5E2D2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.access_time, size: 16, color: Color(0xff3B2414)),
-
                     SizedBox(width: 6),
-
                     Text(
                       "AWAITING PAYMENT",
                       style: TextStyle(
@@ -121,9 +115,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                 "Payment deadline expires in",
                 style: TextStyle(color: Colors.grey, fontSize: 13),
               ),
-
               const SizedBox(height: 8),
-
               Text(
                 "00:${seconds.toString().padLeft(2, '0')}",
                 style: const TextStyle(
@@ -132,22 +124,16 @@ class _BankTransferPageState extends State<BankTransferPage> {
                   color: AppColors.primary,
                 ),
               ),
-
               const SizedBox(height: 26),
 
               Container(
                 width: double.infinity,
-
                 padding: const EdgeInsets.all(14),
-
                 decoration: BoxDecoration(
                   color: Colors.white,
-
                   borderRadius: BorderRadius.circular(8),
-
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-
                 child: Column(
                   children: [
                     Row(
@@ -155,23 +141,17 @@ class _BankTransferPageState extends State<BankTransferPage> {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-
                           child: Image.network(
                             "https://images.unsplash.com/photo-1566073771259-6a8506099945",
-
                             width: 62,
                             height: 62,
-
                             fit: BoxFit.cover,
                           ),
                         ),
-
                         const SizedBox(width: 12),
-
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-
                             children: [
                               Text(
                                 "PESANAN ANDA",
@@ -182,19 +162,16 @@ class _BankTransferPageState extends State<BankTransferPage> {
                                   color: Colors.black54,
                                 ),
                               ),
-
-                              SizedBox(height: 7),
-
+                              const SizedBox(height: 7),
+                              // 🔥 PAKAI HOTEL NAME DARI PARAMETER
                               Text(
-                                "The Langham, Jakarta",
-                                style: TextStyle(
+                                widget.hotelName,
+                                style: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
-
-                              SizedBox(height: 4),
-
+                              const SizedBox(height: 4),
                               Text(
                                 "${1} Room • ${widget.nights} Night • ${widget.roomName}",
                                 style: TextStyle(
@@ -202,9 +179,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                                   color: Colors.black54,
                                 ),
                               ),
-
-                              SizedBox(height: 3),
-
+                              const SizedBox(height: 3),
                               Text(
                                 "City View",
                                 style: TextStyle(
@@ -217,26 +192,19 @@ class _BankTransferPageState extends State<BankTransferPage> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 16),
-
                     Container(
                       width: double.infinity,
-
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 12,
                       ),
-
                       decoration: BoxDecoration(
                         color: const Color(0xffF4F4F4),
-
                         borderRadius: BorderRadius.circular(8),
                       ),
-
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                         children: [
                           const Text(
                             "Total Payment",
@@ -245,7 +213,6 @@ class _BankTransferPageState extends State<BankTransferPage> {
                               color: Colors.black54,
                             ),
                           ),
-
                           Text(
                             "Rp ${widget.totalPrice}",
                             style: const TextStyle(
@@ -265,17 +232,12 @@ class _BankTransferPageState extends State<BankTransferPage> {
               // CARD
               Container(
                 width: double.infinity,
-
                 padding: const EdgeInsets.all(16),
-
                 decoration: BoxDecoration(
                   color: Colors.white,
-
                   borderRadius: BorderRadius.circular(8),
-
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -287,16 +249,12 @@ class _BankTransferPageState extends State<BankTransferPage> {
                         fontSize: 11,
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       "Bank",
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                     ),
-
                     const SizedBox(height: 4),
-
                     const Text(
                       "Bank Central Asia (BCA)",
                       style: TextStyle(
@@ -304,9 +262,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
                     Text(
                       "Rp ${widget.totalPrice}",
                       style: const TextStyle(
@@ -315,23 +271,16 @@ class _BankTransferPageState extends State<BankTransferPage> {
                         color: AppColors.primary,
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     Divider(color: Colors.grey.shade300),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       "Virtual Account Number",
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                     ),
-
                     const SizedBox(height: 7),
-
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
                       children: [
                         const Expanded(
                           child: Text(
@@ -344,52 +293,37 @@ class _BankTransferPageState extends State<BankTransferPage> {
                             ),
                           ),
                         ),
-
                         TextButton.icon(
                           onPressed: () {},
-
                           icon: const Icon(Icons.copy),
-
                           label: const Text("Copy"),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 20),
-
                     Container(
                       width: double.infinity,
-
                       padding: const EdgeInsets.all(14),
-
                       decoration: BoxDecoration(
                         color: Colors.grey.shade100,
                         borderRadius: BorderRadius.circular(8),
                       ),
-
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-
                         children: const [
                           Text(
                             "Transfer Steps",
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
-
                           SizedBox(height: 12),
-
                           Text("1. Login to m-BCA app"),
                           SizedBox(height: 7),
-
                           Text("2. Select m-Transfer menu"),
                           SizedBox(height: 7),
-
                           Text("3. Select BCA Virtual Account"),
                           SizedBox(height: 7),
-
                           Text("4. Enter Virtual Account Number"),
                           SizedBox(height: 7),
-
                           Text("5. Complete transaction"),
                         ],
                       ),
