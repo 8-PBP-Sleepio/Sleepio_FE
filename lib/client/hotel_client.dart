@@ -4,7 +4,7 @@ import 'package:http/http.dart';
 import '../models/hotel_model.dart';
 
 class HotelClient {
-  static final String url = '10.0.2.2';
+  static final String url = 'localhost';
   static final int port = 8000;
   static final String endpoint = '/api/v1/hotels';
 

@@ -4,10 +4,12 @@ import '../../widgets/payment_method_tile.dart';
 import 'payment_success_page.dart';
 import 'bank_transfer_page.dart';
 import 'qris_payment_page.dart';
-import 'package:flutter/material.dart';
 import '../../models/addon_model.dart';
+import '../../client/payment_client.dart';
+import 'dart:convert';
 
 class CheckoutPage extends StatefulWidget {
+  final int bookingId; // ← TAMBAHKAN INI
   final String bookingCode;
   final String roomName;
   final int nights;
@@ -22,6 +24,7 @@ class CheckoutPage extends StatefulWidget {
 
   const CheckoutPage({
     super.key,
+    required this.bookingId, // ← TAMBAHKAN
     required this.bookingCode,
     required this.roomName,
     required this.nights,
@@ -41,8 +44,76 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   static const Color primaryBlue = Color(0xff4054B2);
-
   String selectedPayment = "";
+  bool isProcessing = false;
+
+  Future<void> _processPayment() async {
+    if (isProcessing) return;
+
+    setState(() => isProcessing = true);
+
+    final adminFee = (widget.totalPrice * 0.02).round();
+    final grandTotal = widget.totalPrice + adminFee;
+
+    try {
+      // 🔥 PANGGIL API PAYMENT
+      final response = await PaymentClient.create(
+        bookingId: widget.bookingId,
+        paymentMethod: selectedPayment,
+        paymentStatus: 'success',
+      );
+
+      final data = json.decode(response.body);
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        // Navigasi ke halaman sukses
+        if (selectedPayment == "QRIS") {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => QRISPaymentPage(
+                totalPrice: grandTotal,
+                hotelName: widget.hotelName,
+                roomName: widget.roomName,
+                nights: widget.nights,
+                checkIn: widget.checkIn,
+                checkOut: widget.checkOut,
+                selectedAddons: widget.selectedAddons,
+              ),
+            ),
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => BankTransferPage(
+                totalPrice: grandTotal,
+                nights: widget.nights,
+                roomName: widget.roomName,
+                hotelName: widget.hotelName,
+                checkIn: widget.checkIn,
+                checkOut: widget.checkOut,
+                selectedAddons: widget.selectedAddons,
+              ),
+            ),
+          );
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(data['message'] ?? "Payment failed"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
+      );
+    } finally {
+      setState(() => isProcessing = false);
+    }
+  }
 
   void showConfirmDialog() {
     showDialog(
@@ -85,49 +156,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                     onPressed: () {
                       Navigator.pop(context);
-
-                      final adminFee = (widget.totalPrice * 0.02).round();
-                      final grandTotal = widget.totalPrice + adminFee;
-
-                      if (selectedPayment == "QRIS") {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => QRISPaymentPage(
-                              totalPrice: grandTotal,
-                              hotelName: widget.hotelName,
-                              roomName: widget.roomName,
-                              nights: widget.nights,
-                              checkIn: widget.checkIn,
-                              checkOut: widget.checkOut,
-                              selectedAddons: widget.selectedAddons,
-                            ),
-                          ),
-                        );
-                      } else {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => BankTransferPage(
-                              totalPrice: grandTotal,
-                              nights: widget.nights,
-                              roomName: widget.roomName,
-                              hotelName: widget.hotelName,
-                              checkIn: widget.checkIn,
-                              checkOut: widget.checkOut,
-                              selectedAddons: widget.selectedAddons,
-                            ),
-                          ),
-                        );
-                      }
+                      _processPayment();
                     },
-                    child: const Text(
-                      "Confirm",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: isProcessing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            "Confirm",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
               ],
@@ -142,32 +188,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-
       appBar: AppBar(
         title: const Text(
           "Booking",
-
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
-
         centerTitle: true,
-
         backgroundColor: Colors.white,
-
         elevation: 0,
       ),
-
       body: Column(
         children: [
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
-
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
-                  // Di CheckoutPage, ganti bagian Row hotel:
                   Row(
                     children: [
                       ClipRRect(
@@ -185,7 +222,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.hotelName, // ← PAKAI DARI PARAMETER
+                              widget.hotelName,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18,
@@ -193,7 +230,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.hotelAddress, // ← PAKAI DARI PARAMETER
+                              widget.hotelAddress,
                               style: const TextStyle(color: Colors.grey),
                             ),
                           ],
@@ -201,9 +238,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 24),
-
                   BookingSummary(
                     roomName: widget.roomName,
                     nights: widget.nights,
@@ -214,119 +249,71 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     checkOut: widget.checkOut,
                     selectedAddons: widget.selectedAddons,
                   ),
-
                   const SizedBox(height: 24),
-
                   const Text(
                     "Bank Transfer",
-
                     style: TextStyle(
                       color: primaryBlue,
-
                       fontWeight: FontWeight.bold,
-
                       fontSize: 18,
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   PaymentMethodTile(
                     title: "Bank Central Asia (BCA)",
-
                     isSelected: selectedPayment == "BCA",
-
-                    onTap: () {
-                      setState(() {
-                        selectedPayment = "BCA";
-                      });
-                    },
+                    onTap: () => setState(() => selectedPayment = "BCA"),
                   ),
-
                   PaymentMethodTile(
                     title: "Bank Rakyat Indonesia (BRI)",
-
                     isSelected: selectedPayment == "BRI",
-
-                    onTap: () {
-                      setState(() {
-                        selectedPayment = "BRI";
-                      });
-                    },
+                    onTap: () => setState(() => selectedPayment = "BRI"),
                   ),
-
                   PaymentMethodTile(
                     title: "Bank Negara Indonesia (BNI)",
-
                     isSelected: selectedPayment == "BNI",
-
-                    onTap: () {
-                      setState(() {
-                        selectedPayment = "BNI";
-                      });
-                    },
+                    onTap: () => setState(() => selectedPayment = "BNI"),
                   ),
-
                   const SizedBox(height: 10),
-
                   const Text(
                     "QRIS",
-
                     style: TextStyle(
                       color: primaryBlue,
-
                       fontWeight: FontWeight.bold,
-
                       fontSize: 18,
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   PaymentMethodTile(
                     title: "QRIS",
-
                     isSelected: selectedPayment == "QRIS",
-
-                    onTap: () {
-                      setState(() {
-                        selectedPayment = "QRIS";
-                      });
-                    },
+                    onTap: () => setState(() => selectedPayment = "QRIS"),
                   ),
                 ],
               ),
             ),
           ),
-
           Container(
             padding: const EdgeInsets.all(20),
-
             decoration: BoxDecoration(
               color: Colors.white,
-
               boxShadow: [
                 BoxShadow(
                   blurRadius: 10,
-
                   color: Colors.black.withOpacity(0.05),
                 ),
               ],
             ),
-
             child: SizedBox(
               width: double.infinity,
               height: 58,
-
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primaryBlue,
-
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-
                 onPressed: () {
                   if (selectedPayment.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -334,22 +321,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         content: Text("Please select a payment method."),
                       ),
                     );
-
                     return;
                   }
-
-                  // MUNCULKAN POPUP
                   showConfirmDialog();
                 },
-
                 child: const Text(
                   "Payment",
-
                   style: TextStyle(
                     color: Colors.white,
-
                     fontWeight: FontWeight.bold,
-
                     fontSize: 16,
                   ),
                 ),

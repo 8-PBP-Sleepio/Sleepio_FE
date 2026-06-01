@@ -636,6 +636,7 @@ class _BookingPageState extends State<BookingPage> {
             context,
             MaterialPageRoute(
               builder: (_) => CheckoutPage(
+                bookingId: bookingData['id'],
                 bookingCode: bookingData['booking_code'],
                 roomName: selectedRoomTypeData.name,
                 nights: nights,
