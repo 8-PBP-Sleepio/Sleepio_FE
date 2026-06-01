@@ -1,3 +1,4 @@
+// lib/client/room_type_client.dart
 import 'dart:convert';
 import 'package:http/http.dart';
 import '../models/room_type_model.dart';
@@ -26,7 +27,7 @@ class RoomTypeClient {
       final result = json.decode(response.body);
       final List<dynamic> data = result['data'];
 
-      print("✅ RoomTypes found: ${data.length}");
+      print("✅ RoomTypes found for hotel $hotelId: ${data.length}");
 
       return data.map((json) => RoomTypeModel.fromJson(json)).toList();
     } catch (e) {

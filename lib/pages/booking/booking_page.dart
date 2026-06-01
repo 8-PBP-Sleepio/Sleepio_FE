@@ -64,19 +64,30 @@ class _BookingPageState extends State<BookingPage> {
     });
 
     try {
-      final roomTypesData = await RoomTypeClient.getRoomTypesByHotel(1);
-      final addonsData = await AddonClient.fetchAll();
-      final hotelData = await HotelClient.getHotel(4);
+      // 🔥 LANGSUNG TEMBAK HOTEL ID 1
+      // GANTI ANGKA 1 DENGAN ID HOTEL YANG DIINGINKAN (1, 2, 3, 4, dst)
+      final int selectedHotelId = 4; // ← GANTI DI SINI
 
-      // 🔥 TAMBAHKAN FILTER INI
+      final results = await Future.wait([
+        RoomTypeClient.getRoomTypesByHotel(selectedHotelId),
+        AddonClient.fetchAll(),
+        HotelClient.getHotel(selectedHotelId),
+      ]);
+
+      final roomTypesData = results[0] as List<RoomTypeModel>;
+      final addonsData = results[1] as List<AddonModel>;
+      final hotelData = results[2] as HotelModel?;
+
+      // Filter berdasarkan kapasitas
       final availableRoomTypes = roomTypesData.where((rt) {
         return rt.capacity >= guestTotal && rt.availableRooms > 0;
       }).toList();
 
+      print("✅ Hotel ID: $selectedHotelId");
+      print("✅ Hotel Name: ${hotelData?.name}");
       print("✅ All Room Types: ${roomTypesData.length}");
       print("✅ Available for $guestTotal guests: ${availableRoomTypes.length}");
 
-      // 🔥 PAKAI availableRoomTypes, BUKAN roomTypesData
       setState(() {
         roomTypes = availableRoomTypes;
         addons = addonsData;
@@ -612,13 +623,12 @@ class _BookingPageState extends State<BookingPage> {
       final selectedAddons = addons.where((a) => a.qty > 0).toList();
       final selectedRoomTypeData = roomTypes[selectedRoomType];
 
-      // 🔥 CEK sampleRoomId
       if (selectedRoomTypeData.sampleRoomId == 0) {
         throw Exception("No room available for ${selectedRoomTypeData.name}");
       }
 
       final response = await BookingClient.create(
-        roomId: selectedRoomTypeData.sampleRoomId, // 🔥 PAKAI sampleRoomId
+        roomId: selectedRoomTypeData.sampleRoomId,
         checkIn: checkIn!,
         checkOut: checkOut!,
         guestTotal: guestTotal,
