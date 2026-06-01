@@ -66,7 +66,7 @@ class _BookingPageState extends State<BookingPage> {
     try {
       final roomTypesData = await RoomTypeClient.getRoomTypesByHotel(1);
       final addonsData = await AddonClient.fetchAll();
-      final hotelData = await HotelClient.getHotel(1);
+      final hotelData = await HotelClient.getHotel(4);
 
       // 🔥 TAMBAHKAN FILTER INI
       final availableRoomTypes = roomTypesData.where((rt) {
