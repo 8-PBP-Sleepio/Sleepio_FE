@@ -29,7 +29,7 @@ class AuthException implements Exception {
 class AuthService {
   AuthService._();
 
-  static const String baseUrl = 'http://192.168.94.100:8000/api';
+  static const String baseUrl = 'http://localhost:8000/api';
   static AuthSession? currentSession;
 
   static Map<String, String> get jsonHeaders => const {

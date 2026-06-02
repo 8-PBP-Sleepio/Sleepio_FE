@@ -1,16 +1,19 @@
 name: tugas_akhir_pbp
 description: "A new Flutter project."
-publish_to: 'none'
+publish_to: "none"
 version: 0.1.0+1
 
 environment:
   sdk: ^3.11.0
 
 dependencies:
+  camera: ^0.12.0+1
   flutter:
     sdk: flutter
+  path_provider: ^2.1.5
   google_sign_in: ^7.2.0
   http: ^1.6.0
+  image_picker: ^1.0.4
 
 dev_dependencies:
   flutter_test:
@@ -19,6 +22,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  
+
   assets:
     - assets/images/

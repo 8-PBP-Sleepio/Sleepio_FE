@@ -1,9 +1,12 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
 import 'auth_start_page.dart';
+import 'camera_screen.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.onBack});
@@ -31,6 +34,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String savedName = 'Jane';
   String savedEmail = 'jane123@gmail.com';
   String savedPhone = '0821-3456-7890';
+  String? savedAvatarPath;
 
   String? nameError;
   String? emailError;
@@ -64,6 +68,11 @@ class _ProfilePageState extends State<ProfilePage> {
       'phone_number',
       'no_hp',
     ], savedPhone);
+    savedAvatarPath = user['avatarPath'] as String?;
+
+    if (savedAvatarPath != null && savedAvatarPath!.isNotEmpty) {
+      hasCustomAvatar = true;
+    }
   }
 
   String _readUserValue(
@@ -75,7 +84,6 @@ class _ProfilePageState extends State<ProfilePage> {
       final value = user[key]?.toString().trim();
       if (value != null && value.isNotEmpty) return value;
     }
-
     return fallback;
   }
 
@@ -88,7 +96,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _handleNameChanged() {
     if (nameError == null) return;
-
     setState(() {
       nameError = nameC.text.trim().isEmpty ? 'Name is required' : null;
     });
@@ -96,7 +103,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _handleEmailChanged() {
     if (emailError == null) return;
-
     setState(() {
       emailError = _validateEmail(emailC.text.trim());
     });
@@ -104,7 +110,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _handlePhoneChanged() {
     if (phoneError == null) return;
-
     setState(() {
       phoneError = _validatePhone(phoneC.text.trim());
     });
@@ -112,7 +117,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _handlePasswordChanged() {
     if (passwordError == null) return;
-
     setState(() {
       passwordError = _validatePassword(passwordC.text);
     });
@@ -121,16 +125,14 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _validateEmail(String email) {
     if (email.isEmpty) return 'Email is required';
     if (!_emailRegex.hasMatch(email)) {
-      return 'Please provide a valid email address (e.g., name@domain.com)';
+      return 'Please provide a valid email address';
     }
-
     return null;
   }
 
   String? _validatePhone(String phone) {
     if (phone.isEmpty) return 'Phone number is required';
     if (!_phoneRegex.hasMatch(phone)) return 'Phone number is invalid';
-
     return null;
   }
 
@@ -139,7 +141,6 @@ class _ProfilePageState extends State<ProfilePage> {
     if (password != '********' && password.length < 6) {
       return 'Password minimum 6 characters';
     }
-
     return null;
   }
 
@@ -150,7 +151,6 @@ class _ProfilePageState extends State<ProfilePage> {
       phoneError = _validatePhone(phoneC.text.trim());
       passwordError = _validatePassword(passwordC.text);
     });
-
     return nameError == null &&
         emailError == null &&
         phoneError == null &&
@@ -159,7 +159,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _saveChanges() async {
     FocusScope.of(context).unfocus();
-
     if (!_validateFields()) return;
 
     final confirmed = await _showSaveConfirmation();
@@ -178,19 +177,20 @@ class _ProfilePageState extends State<ProfilePage> {
       user['name'] = savedName;
       user['email'] = savedEmail;
       user['phone'] = savedPhone;
+      if (savedAvatarPath != null) {
+        user['avatarPath'] = savedAvatarPath;
+      }
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text(
+      const SnackBar(
+        content: Text(
           'Profile updated',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        backgroundColor: const Color(0xFF39C777),
+        backgroundColor: Color(0xFF39C777),
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(18),
-        duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        duration: Duration(seconds: 2),
       ),
     );
   }
@@ -199,7 +199,6 @@ class _ProfilePageState extends State<ProfilePage> {
     return showGeneralDialog<bool>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Save profile confirmation',
       barrierColor: Colors.black.withValues(alpha: 0.08),
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (context, animation, secondaryAnimation) {
@@ -256,7 +255,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: buttonBlue,
                           foregroundColor: Colors.white,
-                          elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(7),
                           ),
@@ -266,7 +264,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: .3,
                           ),
                         ),
                       ),
@@ -278,26 +275,12 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         );
       },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: .96, end: 1).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
-            child: child,
-          ),
-        );
-      },
     );
   }
 
   Future<void> _logout() async {
     if (logoutLoading) return;
-
-    setState(() {
-      logoutLoading = true;
-    });
+    setState(() => logoutLoading = true);
 
     try {
       await AuthService.logout();
@@ -306,7 +289,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     if (!mounted) return;
-
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const AuthStartPage()),
@@ -325,11 +307,117 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  void _changePhoto() {
-    setState(() {
-      hasCustomAvatar = true;
-    });
+  void _showImagePickerDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      backgroundColor: Colors.white,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Profile Picture',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: textBlue,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: buttonBlue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.camera_alt, color: buttonBlue, size: 24),
+                ),
+                title: const Text(
+                  'Camera',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openCamera();
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: buttonBlue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.photo_library, color: buttonBlue, size: 24),
+                ),
+                title: const Text(
+                  'Gallery',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickImageFromGallery();
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
   }
+
+  Future<void> _openCamera() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CameraScreen(
+          onImageCaptured: (file) {
+            setState(() {
+              savedAvatarPath = file.path;
+              hasCustomAvatar = true;
+            });
+            final user = AuthService.currentSession?.user;
+            if (user != null) user['avatarPath'] = file.path;
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+
+    if (pickedFile != null && mounted) {
+      setState(() {
+        savedAvatarPath = pickedFile.path;
+        hasCustomAvatar = true;
+      });
+      final user = AuthService.currentSession?.user;
+      if (user != null) user['avatarPath'] = pickedFile.path;
+    }
+  }
+
+  void _changePhoto() => _showImagePickerDialog();
 
   String _initials(String name) {
     final parts = name
@@ -339,7 +427,6 @@ class _ProfilePageState extends State<ProfilePage> {
         .toList();
     if (parts.isEmpty) return 'J';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-
     return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
         .toUpperCase();
   }
@@ -357,7 +444,6 @@ class _ProfilePageState extends State<ProfilePage> {
       });
       return;
     }
-
     widget.onBack?.call();
   }
 
@@ -386,8 +472,6 @@ class _ProfilePageState extends State<ProfilePage> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
                 child: isEditing ? _buildEditProfile() : _buildProfileView(),
               ),
             ),
@@ -413,6 +497,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     size: 112,
                     initials: _initials(savedName),
                     hasCustomAvatar: hasCustomAvatar,
+                    avatarPath: savedAvatarPath,
                   ),
                   const SizedBox(height: 17),
                   Text(
@@ -445,14 +530,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: buttonBlue,
                         foregroundColor: Colors.white,
-                        elevation: 2,
-                        shadowColor: Colors.black26,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(7),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
@@ -465,17 +544,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       onPressed: logoutLoading ? null : _logout,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: errorRed,
-                        disabledForegroundColor: errorRed.withValues(
-                          alpha: 0.55,
-                        ),
                         side: const BorderSide(color: errorRed, width: 1.4),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(7),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: .2,
                         ),
                       ),
                       child: logoutLoading
@@ -501,7 +572,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildEditProfile() {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-
     return SingleChildScrollView(
       key: const ValueKey('profile_edit'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -512,6 +582,7 @@ class _ProfilePageState extends State<ProfilePage> {
             size: 98,
             initials: _initials(nameC.text),
             hasCustomAvatar: hasCustomAvatar,
+            avatarPath: savedAvatarPath,
             showCameraBadge: true,
           ),
           const SizedBox(height: 10),
@@ -523,14 +594,8 @@ class _ProfilePageState extends State<ProfilePage> {
               backgroundColor: const Color(0xFFF1F3FA),
               foregroundColor: textBlue,
               minimumSize: const Size(96, 27),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(7),
-              ),
-              textStyle: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -575,19 +640,13 @@ class _ProfilePageState extends State<ProfilePage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: buttonBlue,
                 foregroundColor: Colors.white,
-                elevation: 3,
-                shadowColor: Colors.black26,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(7),
                 ),
               ),
               child: const Text(
                 'Save Changes',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: .2,
-                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               ),
             ),
           ),
@@ -599,7 +658,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
 class _ProfileTopBar extends StatelessWidget {
   const _ProfileTopBar({required this.onBack});
-
   final VoidCallback onBack;
 
   @override
@@ -642,27 +700,33 @@ class ProfileAvatar extends StatelessWidget {
     required this.initials,
     this.hasCustomAvatar = false,
     this.showCameraBadge = false,
+    this.avatarPath,
   });
-
   final double size;
   final String initials;
   final bool hasCustomAvatar;
   final bool showCameraBadge;
+  final String? avatarPath;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       alignment: Alignment.center,
       children: [
-        if (hasCustomAvatar)
+        if (hasCustomAvatar &&
+            avatarPath != null &&
+            File(avatarPath!).existsSync())
+          CircleAvatar(
+            radius: size / 2,
+            backgroundImage: FileImage(File(avatarPath!)),
+          )
+        else if (hasCustomAvatar)
           Container(
             width: size,
             height: size,
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
                 colors: [Color(0xFF99D7FF), Color(0xFF315DBB)],
               ),
             ),
@@ -684,7 +748,6 @@ class ProfileAvatar extends StatelessWidget {
               color: _ProfilePageState.softGrey,
               shape: BoxShape.circle,
             ),
-            clipBehavior: Clip.antiAlias,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -714,24 +777,28 @@ class ProfileAvatar extends StatelessWidget {
             ),
           ),
         if (showCameraBadge)
-          Container(
-            width: size * .32,
-            height: size * .32,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .12),
-                  offset: const Offset(0, 2),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.camera_alt_outlined,
-              color: Color(0xFF2E3748),
-              size: 15,
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: size * .32,
+              height: size * .32,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .12),
+                    offset: const Offset(0, 2),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.camera_alt_outlined,
+                color: Color(0xFF2E3748),
+                size: 15,
+              ),
             ),
           ),
       ],
@@ -750,7 +817,6 @@ class ProfileTextField extends StatelessWidget {
     this.textInputAction,
     this.onSubmitted,
   });
-
   final String label;
   final TextEditingController controller;
   final String? errorText;
@@ -762,7 +828,6 @@ class ProfileTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasError = errorText != null;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -835,7 +900,6 @@ class ProfileTextField extends StatelessWidget {
               borderRadius: BorderRadius.circular(9),
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
                   width: 15,
@@ -861,7 +925,6 @@ class ProfileTextField extends StatelessWidget {
                     style: const TextStyle(
                       color: Color(0xFFD61F2C),
                       fontSize: 12,
-                      height: 1.22,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
