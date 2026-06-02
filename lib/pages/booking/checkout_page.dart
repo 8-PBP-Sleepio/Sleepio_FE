@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../widgets/booking_summary.dart';
 import '../../widgets/payment_method_tile.dart';
-import 'payment_success_page.dart';
 import 'bank_transfer_page.dart';
 import 'qris_payment_page.dart';
 import '../../models/addon_model.dart';
@@ -63,6 +62,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         paymentStatus: 'success',
       );
 
+      if (!mounted) return;
+
       final data = json.decode(response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -72,13 +73,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
             context,
             MaterialPageRoute(
               builder: (_) => QRISPaymentPage(
+                bookingCode: widget.bookingCode,
                 totalPrice: grandTotal,
+                roomPrice: widget.roomPrice,
+                addonPrice: widget.addonPrice,
+                adminFee: adminFee,
                 hotelName: widget.hotelName,
+                hotelAddress: widget.hotelAddress,
                 roomName: widget.roomName,
                 nights: widget.nights,
                 checkIn: widget.checkIn,
                 checkOut: widget.checkOut,
                 selectedAddons: widget.selectedAddons,
+                paymentMethod: selectedPayment,
               ),
             ),
           );
@@ -87,13 +94,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
             context,
             MaterialPageRoute(
               builder: (_) => BankTransferPage(
+                bookingCode: widget.bookingCode,
                 totalPrice: grandTotal,
+                roomPrice: widget.roomPrice,
+                addonPrice: widget.addonPrice,
+                adminFee: adminFee,
                 nights: widget.nights,
                 roomName: widget.roomName,
                 hotelName: widget.hotelName,
+                hotelAddress: widget.hotelAddress,
                 checkIn: widget.checkIn,
                 checkOut: widget.checkOut,
                 selectedAddons: widget.selectedAddons,
+                paymentMethod: selectedPayment,
               ),
             ),
           );
@@ -107,11 +120,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
       );
     } finally {
-      setState(() => isProcessing = false);
+      if (mounted) {
+        setState(() => isProcessing = false);
+      }
     }
   }
 
@@ -300,7 +317,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               boxShadow: [
                 BoxShadow(
                   blurRadius: 10,
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                 ),
               ],
             ),

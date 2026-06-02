@@ -1,19 +1,16 @@
 // lib/client/room_client.dart
 import 'dart:convert';
+
 import 'package:http/http.dart';
+
 import '../models/room_model.dart';
+import 'api_config.dart';
 
 class RoomClient {
-  static final String url = 'localhost';
-  static final int port = 8000;
-  static final String endpoint = '/api/v1/rooms';
-
   static Future<List<RoomModel>> fetchAll() async {
     try {
-      final fullUrl = 'http://$url:$port$endpoint';
-
       final response = await get(
-        Uri.parse(fullUrl),
+        ApiConfig.uri('rooms'),
         headers: {"Accept": "application/json"},
       );
 
@@ -22,23 +19,21 @@ class RoomClient {
       }
 
       final result = json.decode(response.body);
-      final roomsData = result['data']['data'];
+      final roomsData = result['data']['data'] as List<dynamic>;
 
-      return roomsData.map((e) => RoomModel.fromJson(e)).toList();
+      return roomsData.map((json) => RoomModel.fromJson(json)).toList();
     } catch (e) {
-      print("🔴 Room Error: $e");
       return [];
     }
   }
 
-  // 🔥 TAMBAHKAN METHOD INI
   static Future<List<RoomModel>> getRoomsByType(int roomTypeId) async {
     try {
-      final fullUrl = 'http://$url:$port$endpoint?room_type_id=$roomTypeId';
-      print("🟡 Get rooms by type URL: $fullUrl");
-
       final response = await get(
-        Uri.parse(fullUrl),
+        ApiConfig.uri(
+          'rooms',
+          queryParameters: {'room_type_id': roomTypeId.toString()},
+        ),
         headers: {"Accept": "application/json"},
       );
 
@@ -47,24 +42,18 @@ class RoomClient {
       }
 
       final result = json.decode(response.body);
-      final roomsData = result['data']['data'];
+      final roomsData = result['data']['data'] as List<dynamic>;
 
-      print("✅ Rooms found for type $roomTypeId: ${roomsData.length}");
-
-      return roomsData.map((e) => RoomModel.fromJson(e)).toList();
+      return roomsData.map((json) => RoomModel.fromJson(json)).toList();
     } catch (e) {
-      print("🔴 GetRoomsByType Error: $e");
       return [];
     }
   }
 
-  // 🔥 TAMBAHKAN JUGA METHOD INI (opsional)
   static Future<RoomModel> getRoom(int roomId) async {
     try {
-      final fullUrl = 'http://$url:$port$endpoint/$roomId';
-
       final response = await get(
-        Uri.parse(fullUrl),
+        ApiConfig.uri('rooms/$roomId'),
         headers: {"Accept": "application/json"},
       );
 
@@ -75,7 +64,6 @@ class RoomClient {
       final result = json.decode(response.body);
       return RoomModel.fromJson(result['data']);
     } catch (e) {
-      print("🔴 GetRoom Error: $e");
       return Future.error(e.toString());
     }
   }

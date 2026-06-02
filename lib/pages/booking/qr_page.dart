@@ -1,20 +1,81 @@
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../models/addon_model.dart';
+import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
 
 class QrPage extends StatelessWidget {
   final String bookingCode;
   final String hotelName;
+  final String hotelAddress;
+  final String roomName;
+  final int nights;
+  final int roomPrice;
+  final int addonPrice;
+  final int adminFee;
+  final int totalPrice;
   final DateTime checkIn;
   final DateTime checkOut;
+  final List<AddonModel> selectedAddons;
+  final String paymentMethod;
+  final String guestName;
 
   const QrPage({
     super.key,
     required this.bookingCode,
     required this.hotelName,
+    required this.hotelAddress,
+    required this.roomName,
+    required this.nights,
+    required this.roomPrice,
+    required this.addonPrice,
+    required this.adminFee,
+    required this.totalPrice,
     required this.checkIn,
     required this.checkOut,
+    required this.selectedAddons,
+    required this.paymentMethod,
+    this.guestName = 'Jane',
   });
+
+  ReceiptPdfData get _receiptData => ReceiptPdfData(
+    bookingCode: bookingCode,
+    hotelName: hotelName,
+    hotelAddress: hotelAddress,
+    roomName: roomName,
+    nights: nights,
+    roomPrice: roomPrice,
+    adminFee: adminFee,
+    addonPrice: addonPrice,
+    totalPrice: totalPrice,
+    checkIn: checkIn,
+    checkOut: checkOut,
+    selectedAddons: selectedAddons,
+    guestName: guestName,
+    paymentMethod: paymentMethod,
+  );
+
+  Future<void> _downloadReceipt(BuildContext context) async {
+    try {
+      final receiptData = _receiptData;
+      final bytes = await ReceiptPdfService.buildReceiptPdf(receiptData);
+
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: ReceiptPdfService.fileNameFor(receiptData),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to create receipt: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +116,7 @@ class QrPage extends StatelessWidget {
                 boxShadow: [
                   BoxShadow(
                     blurRadius: 12,
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                   ),
                 ],
               ),
@@ -90,7 +151,7 @@ class QrPage extends StatelessWidget {
                     alignment: Alignment.centerLeft,
 
                     child: Text(
-                      "Jane",
+                      guestName,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -142,7 +203,7 @@ class QrPage extends StatelessWidget {
                   elevation: 4,
                 ),
 
-                onPressed: () {},
+                onPressed: () => _downloadReceipt(context),
 
                 child: const Text(
                   "Download PDF",

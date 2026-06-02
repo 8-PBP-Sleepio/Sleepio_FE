@@ -6,23 +6,35 @@ import '../../models/addon_model.dart';
 import '../../theme/app_colors.dart';
 
 class BankTransferPage extends StatefulWidget {
+  final String bookingCode;
   final int totalPrice;
+  final int roomPrice;
+  final int addonPrice;
+  final int adminFee;
   final int nights;
   final String roomName;
   final String hotelName;
+  final String hotelAddress;
   final DateTime checkIn;
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
+  final String paymentMethod;
 
   const BankTransferPage({
     super.key,
+    required this.bookingCode,
     required this.totalPrice,
+    required this.roomPrice,
+    required this.addonPrice,
+    required this.adminFee,
     required this.nights,
     required this.roomName,
     required this.hotelName,
+    required this.hotelAddress,
     required this.checkIn,
     required this.checkOut,
     required this.selectedAddons,
+    required this.paymentMethod,
   });
 
   @override
@@ -48,13 +60,19 @@ class _BankTransferPageState extends State<BankTransferPage> {
           context,
           MaterialPageRoute(
             builder: (_) => PaymentSuccessPage(
-              bookingCode: "#INV-20260413-001",
+              bookingCode: widget.bookingCode,
               totalPrice: widget.totalPrice,
+              roomPrice: widget.roomPrice,
+              addonPrice: widget.addonPrice,
+              adminFee: widget.adminFee,
               hotelName: widget.hotelName, // ← PAKAI DARI PARAMETER
+              hotelAddress: widget.hotelAddress,
               roomName: widget.roomName,
               nights: widget.nights,
               checkIn: widget.checkIn,
               checkOut: widget.checkOut,
+              selectedAddons: widget.selectedAddons,
+              paymentMethod: widget.paymentMethod,
             ),
           ),
         );
@@ -250,13 +268,13 @@ class _BankTransferPageState extends State<BankTransferPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       "Bank",
                       style: TextStyle(color: Colors.grey, fontSize: 12),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      "Bank Central Asia (BCA)",
+                    Text(
+                      widget.paymentMethod,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,

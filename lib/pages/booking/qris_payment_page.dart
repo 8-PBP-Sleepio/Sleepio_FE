@@ -6,23 +6,35 @@ import '../../models/addon_model.dart';
 import '../../theme/app_colors.dart';
 
 class QRISPaymentPage extends StatefulWidget {
+  final String bookingCode;
   final int totalPrice;
+  final int roomPrice;
+  final int addonPrice;
+  final int adminFee;
   final String hotelName;
+  final String hotelAddress;
   final String roomName;
   final int nights;
   final DateTime checkIn;
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
+  final String paymentMethod;
 
   const QRISPaymentPage({
     super.key,
+    required this.bookingCode,
     required this.totalPrice,
+    required this.roomPrice,
+    required this.addonPrice,
+    required this.adminFee,
     required this.hotelName,
+    required this.hotelAddress,
     required this.roomName,
     required this.nights,
     required this.checkIn,
     required this.checkOut,
     required this.selectedAddons,
+    required this.paymentMethod,
   });
 
   @override
@@ -51,14 +63,19 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
 
           MaterialPageRoute(
             builder: (_) => PaymentSuccessPage(
-              bookingCode: "#INV-20260413-001",
-
+              bookingCode: widget.bookingCode,
               totalPrice: widget.totalPrice,
+              roomPrice: widget.roomPrice,
+              addonPrice: widget.addonPrice,
+              adminFee: widget.adminFee,
               hotelName: widget.hotelName,
+              hotelAddress: widget.hotelAddress,
               roomName: widget.roomName,
               nights: widget.nights,
               checkIn: widget.checkIn,
               checkOut: widget.checkOut,
+              selectedAddons: widget.selectedAddons,
+              paymentMethod: widget.paymentMethod,
             ),
           ),
         );
@@ -214,5 +231,11 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
         ),
       ),
     );
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
   }
 }

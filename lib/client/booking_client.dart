@@ -1,12 +1,11 @@
 import 'dart:convert';
+
 import 'package:http/http.dart';
+
 import '../models/addon_model.dart';
+import 'api_config.dart';
 
 class BookingClient {
-  static final String url = 'localhost';
-  static final int port = 8000;
-  static final String endpoint = '/api/v1/bookings';
-
   static Future<Response> create({
     required int roomId,
     required DateTime checkIn,
@@ -15,12 +14,11 @@ class BookingClient {
     required List<AddonModel> selectedAddons,
   }) async {
     try {
-      // Format addons sesuai yang diharapkan backend: [{id: 1, qty: 2}]
       final addonsList = selectedAddons.map((addon) {
         return {"id": addon.id, "qty": addon.qty};
       }).toList();
 
-      final Map<String, dynamic> bookingData = {
+      final bookingData = {
         "room_id": roomId,
         "check_in": _formatDate(checkIn),
         "check_out": _formatDate(checkOut),
@@ -28,10 +26,8 @@ class BookingClient {
         "addons": addonsList,
       };
 
-      final fullUrl = 'http://$url:$port$endpoint';
-
       final response = await post(
-        Uri.parse(fullUrl),
+        ApiConfig.uri('bookings'),
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
