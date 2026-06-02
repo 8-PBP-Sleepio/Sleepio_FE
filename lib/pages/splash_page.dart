@@ -44,7 +44,7 @@ class _SplashPageState extends State<SplashPage> {
           child: Center(
             child: Image.asset(
               'assets/images/sleepio_logo.png',
-              width: 280,
+              width: 220,
               fit: BoxFit.contain,
             ),
           ),

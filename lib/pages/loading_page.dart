@@ -85,7 +85,7 @@ class _LoadingPageState extends State<LoadingPage>
           animation: _controller,
           builder: (context, child) {
             final circleDiameter = Tween<double>(
-              begin: 22,
+              begin: 18,
               end: endDiameter,
             ).transform(_circleProgress.value);
             final spinnerOpacity = _circleProgress.value == 0
@@ -111,7 +111,7 @@ class _LoadingPageState extends State<LoadingPage>
                     child: Opacity(
                       opacity: spinnerOpacity,
                       child: CustomPaint(
-                        size: const Size.square(42),
+                        size: const Size.square(34),
                         painter: _LoadingSpinnerPainter(
                           progress: _controller.value,
                           arcColor: Color.lerp(
