@@ -61,17 +61,18 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = AuthService.currentSession?.user;
     if (user == null) return;
 
-    savedName = _readUserValue(user, const ['name', 'username'], savedName);
-    savedEmail = _readUserValue(user, const ['email'], savedEmail);
-    savedPhone = _readUserValue(user, const [
-      'phone',
-      'phone_number',
-      'no_hp',
-    ], savedPhone);
-    savedAvatarPath = user['avatarPath'] as String?;
+    savedName = user['name']?.toString() ?? 'Jane';
+    savedEmail = user['email']?.toString() ?? 'jane123@gmail.com';
+    savedPhone = user['phone']?.toString() ?? '';
 
-    if (savedAvatarPath != null && savedAvatarPath!.isNotEmpty) {
+    // Gunakan profile_photo_url yang sudah disediakan backend
+    final photoUrl = user['profile_photo_url'] as String?;
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      savedAvatarPath = photoUrl;
       hasCustomAvatar = true;
+    } else {
+      savedAvatarPath = null;
+      hasCustomAvatar = false;
     }
   }
 
@@ -165,34 +166,66 @@ class _ProfilePageState extends State<ProfilePage> {
     if (confirmed != true || !mounted) return;
 
     setState(() {
-      savedName = nameC.text.trim();
-      savedEmail = emailC.text.trim();
-      savedPhone = phoneC.text.trim();
-      isEditing = false;
-      _syncControllers();
+      logoutLoading = true;
     });
 
-    final user = AuthService.currentSession?.user;
-    if (user != null) {
-      user['name'] = savedName;
-      user['email'] = savedEmail;
-      user['phone'] = savedPhone;
-      if (savedAvatarPath != null) {
-        user['avatarPath'] = savedAvatarPath;
+    try {
+      // Panggil API update profile
+      final updatedUser = await AuthService.updateProfile(
+        name: nameC.text.trim(),
+        email: emailC.text.trim(),
+        phone: phoneC.text.trim(),
+      );
+
+      // Update local data dengan response dari server
+      savedName = updatedUser['name'] ?? savedName;
+      savedEmail = updatedUser['email'] ?? savedEmail;
+      savedPhone = updatedUser['phone'] ?? savedPhone;
+
+      final photoUrl = updatedUser['profile_photo_url'] as String?;
+      if (photoUrl != null && photoUrl.isNotEmpty) {
+        savedAvatarPath = photoUrl;
+        hasCustomAvatar = true;
+      }
+
+      setState(() {
+        isEditing = false;
+        _syncControllers();
+        logoutLoading = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Profile updated successfully',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            backgroundColor: Color(0xFF39C777),
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        logoutLoading = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Failed to update profile: ${e.toString()}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 3),
+          ),
+        );
       }
     }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Profile updated',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        backgroundColor: Color(0xFF39C777),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-      ),
-    );
   }
 
   Future<bool?> _showSaveConfirmation() {
@@ -387,13 +420,39 @@ class _ProfilePageState extends State<ProfilePage> {
       context,
       MaterialPageRoute(
         builder: (context) => CameraScreen(
-          onImageCaptured: (file) {
-            setState(() {
-              savedAvatarPath = file.path;
-              hasCustomAvatar = true;
-            });
-            final user = AuthService.currentSession?.user;
-            if (user != null) user['avatarPath'] = file.path;
+          onImageCaptured: (file) async {
+            try {
+              // Upload foto ke backend
+              final updatedUser = await AuthService.updateProfilePhoto(
+                file.path,
+              );
+
+              final photoUrl = updatedUser['profile_photo_url'] as String?;
+
+              setState(() {
+                savedAvatarPath = photoUrl ?? file.path;
+                hasCustomAvatar = true;
+              });
+
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Profile photo updated successfully'),
+                    backgroundColor: Color(0xFF39C777),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to update photo: ${e.toString()}'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            }
           },
         ),
       ),
@@ -408,12 +467,38 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     if (pickedFile != null && mounted) {
-      setState(() {
-        savedAvatarPath = pickedFile.path;
-        hasCustomAvatar = true;
-      });
-      final user = AuthService.currentSession?.user;
-      if (user != null) user['avatarPath'] = pickedFile.path;
+      try {
+        // Upload foto ke backend
+        final updatedUser = await AuthService.updateProfilePhoto(
+          pickedFile.path,
+        );
+
+        final photoUrl = updatedUser['profile_photo_url'] as String?;
+
+        setState(() {
+          savedAvatarPath = photoUrl ?? pickedFile.path;
+          hasCustomAvatar = true;
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile photo updated successfully'),
+              backgroundColor: Color(0xFF39C777),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to update photo: ${e.toString()}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -713,12 +798,15 @@ class ProfileAvatar extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        if (hasCustomAvatar &&
-            avatarPath != null &&
-            File(avatarPath!).existsSync())
+        if (hasCustomAvatar && avatarPath != null && avatarPath!.isNotEmpty)
           CircleAvatar(
             radius: size / 2,
-            backgroundImage: FileImage(File(avatarPath!)),
+            backgroundImage: avatarPath!.startsWith('http')
+                ? NetworkImage(avatarPath!)
+                : FileImage(File(avatarPath!)) as ImageProvider,
+            onBackgroundImageError: (_, __) {
+              // Fallback if image error - tampilkan inisial
+            },
           )
         else if (hasCustomAvatar)
           Container(

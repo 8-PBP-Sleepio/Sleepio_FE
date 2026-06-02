@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as path;
 
 class AuthSession {
   const AuthSession({
@@ -29,7 +31,7 @@ class AuthException implements Exception {
 class AuthService {
   AuthService._();
 
-  static const String baseUrl = 'http://localhost:8000/api';
+  static const String baseUrl = 'http://10.32.248.51:8000/api';
   static AuthSession? currentSession;
 
   static Map<String, String> get jsonHeaders => const {
@@ -97,6 +99,139 @@ class AuthService {
     }
 
     currentSession = null;
+  }
+
+  // Ambil profile dari backend
+  static Future<Map<String, dynamic>> getProfile() async {
+    final session = currentSession;
+    if (session == null) {
+      throw AuthException('User not logged in');
+    }
+
+    final response = await http
+        .get(Uri.parse('$baseUrl/profile'), headers: authHeaders)
+        .timeout(const Duration(seconds: 15));
+
+    final payload = _decodeResponse(response);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthException(_messageFromPayload(payload, response.statusCode));
+    }
+
+    if (payload['status'] != true) {
+      throw AuthException(
+        payload['message']?.toString() ?? 'Failed to get profile',
+      );
+    }
+
+    final userData = payload['data'] as Map<String, dynamic>;
+
+    // Update session with latest user data
+    currentSession = AuthSession(
+      tokenType: session.tokenType,
+      accessToken: session.accessToken,
+      user: userData,
+    );
+
+    return userData;
+  }
+
+  // Update profile (name, email, phone)
+  static Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+  }) async {
+    final session = currentSession;
+    if (session == null) {
+      throw AuthException('User not logged in');
+    }
+
+    final response = await http
+        .put(
+          Uri.parse('$baseUrl/profile'),
+          headers: authHeaders,
+          body: jsonEncode({'name': name, 'email': email, 'phone': phone}),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    final payload = _decodeResponse(response);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw AuthException(_messageFromPayload(payload, response.statusCode));
+    }
+
+    if (payload['status'] != true) {
+      throw AuthException(
+        payload['message']?.toString() ?? 'Failed to update profile',
+      );
+    }
+
+    final userData = payload['data'] as Map<String, dynamic>;
+
+    // Update session
+    currentSession = AuthSession(
+      tokenType: session.tokenType,
+      accessToken: session.accessToken,
+      user: userData,
+    );
+
+    return userData;
+  }
+
+  // Update profile photo (image field)
+  static Future<Map<String, dynamic>> updateProfilePhoto(
+    String imagePath,
+  ) async {
+    final session = currentSession;
+    if (session == null) {
+      throw AuthException('User not logged in');
+    }
+
+    try {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/profile/photo'),
+      );
+
+      request.headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': session.authorizationHeader,
+      });
+
+      final file = await http.MultipartFile.fromPath('image', imagePath);
+      request.files.add(file);
+
+      final response = await request.send().timeout(
+        const Duration(seconds: 30),
+      );
+      final responseBody = await response.stream.bytesToString();
+      final decoded = jsonDecode(responseBody);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromPayload(decoded, response.statusCode));
+      }
+
+      if (decoded['status'] != true) {
+        throw AuthException(
+          decoded['message']?.toString() ?? 'Failed to update photo',
+        );
+      }
+
+      final userData = decoded['data'] as Map<String, dynamic>;
+
+      // Update session
+      currentSession = AuthSession(
+        tokenType: session.tokenType,
+        accessToken: session.accessToken,
+        user: userData,
+      );
+
+      return userData;
+    } catch (e) {
+      if (e is AuthException) rethrow;
+      throw AuthException('Failed to update profile photo: $e');
+    }
   }
 
   static Future<AuthSession> _postAuth(
