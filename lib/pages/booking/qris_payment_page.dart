@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'payment_success_page.dart';
 import '../../models/addon_model.dart';
 import '../../theme/app_colors.dart';
+import 'package:intl/intl.dart';
 
 class QRISPaymentPage extends StatefulWidget {
   final String bookingCode;
@@ -46,11 +47,21 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
 
   Timer? timer;
 
+  late final NumberFormat currencyFormatter;
+
   @override
   void initState() {
     super.initState();
-
+    currencyFormatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
     startTimer();
+  }
+
+  String _formatCurrency(int amount) {
+    return currencyFormatter.format(amount);
   }
 
   void startTimer() {
@@ -188,7 +199,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
                             const SizedBox(height: 7),
 
                             Text(
-                              "Rp ${widget.totalPrice}",
+                              _formatCurrency(widget.totalPrice),
 
                               style: const TextStyle(
                                 fontSize: 16,

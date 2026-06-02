@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'payment_success_page.dart';
 import '../../models/addon_model.dart';
 import '../../theme/app_colors.dart';
+import 'package:intl/intl.dart';
 
 class BankTransferPage extends StatefulWidget {
   final String bookingCode;
@@ -44,11 +45,21 @@ class BankTransferPage extends StatefulWidget {
 class _BankTransferPageState extends State<BankTransferPage> {
   int seconds = 10;
   Timer? timer;
+  late final NumberFormat currencyFormatter;
 
   @override
   void initState() {
     super.initState();
+    currencyFormatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
     startTimer();
+  }
+
+  String _formatCurrency(int amount) {
+    return currencyFormatter.format(amount);
   }
 
   void startTimer() {
@@ -232,7 +243,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                             ),
                           ),
                           Text(
-                            "Rp ${widget.totalPrice}",
+                            _formatCurrency(widget.totalPrice),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -282,7 +293,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      "Rp ${widget.totalPrice}",
+                      _formatCurrency(widget.totalPrice),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

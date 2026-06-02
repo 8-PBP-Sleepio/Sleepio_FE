@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -15,7 +16,6 @@ import '../../client/hotel_client.dart';
 import '../../client/room_type_client.dart';
 import '../../client/room_client.dart';
 import '../../models/room_model.dart';
-
 import 'checkout_page.dart';
 
 class BookingPage extends StatefulWidget {
@@ -27,14 +27,15 @@ class BookingPage extends StatefulWidget {
 
 class _BookingPageState extends State<BookingPage> {
   bool showMonthPicker = false;
-
   DateTime focusedDay = DateTime.now();
   static const Color primaryBlue = AppColors.primary;
   static const Color secondaryBlue = AppColors.secondary;
   static const Color orange = Color(0xffD96B2C);
+  static const Color errorRed = Color(0xFFFF5C5C);
+  static const Color errorBg = Color(0xFFFFDCDC);
+  static const Color errorText = Color(0xFFFF3B3B);
 
   int guestTotal = 2;
-
   DateTime? checkIn;
   DateTime? checkOut;
 
@@ -45,6 +46,11 @@ class _BookingPageState extends State<BookingPage> {
   HotelModel? currentHotel;
   bool isLoading = true;
   bool isBooking = false;
+
+  // Error states
+  String? dateError;
+  String? roomError;
+  String? bookingError;
 
   final currency = NumberFormat.currency(
     locale: 'id_ID',
@@ -61,12 +67,11 @@ class _BookingPageState extends State<BookingPage> {
   Future<void> loadData() async {
     setState(() {
       isLoading = true;
+      roomError = null;
     });
 
     try {
-      // 🔥 LANGSUNG TEMBAK HOTEL ID 1
-      // GANTI ANGKA 1 DENGAN ID HOTEL YANG DIINGINKAN (1, 2, 3, 4, dst)
-      final int selectedHotelId = 4; // ← GANTI DI SINI
+      final int selectedHotelId = 4;
 
       final results = await Future.wait([
         RoomTypeClient.getRoomTypesByHotel(selectedHotelId),
@@ -78,38 +83,25 @@ class _BookingPageState extends State<BookingPage> {
       final addonsData = results[1] as List<AddonModel>;
       final hotelData = results[2] as HotelModel?;
 
-      // Filter berdasarkan kapasitas
       final availableRoomTypes = roomTypesData.where((rt) {
         return rt.capacity >= guestTotal && rt.availableRooms > 0;
       }).toList();
-
-      print("✅ Hotel ID: $selectedHotelId");
-      print("✅ Hotel Name: ${hotelData?.name}");
-      print("✅ All Room Types: ${roomTypesData.length}");
-      print("✅ Available for $guestTotal guests: ${availableRoomTypes.length}");
 
       setState(() {
         roomTypes = availableRoomTypes;
         addons = addonsData;
         currentHotel = hotelData;
         isLoading = false;
-      });
 
-      // Tampilkan error jika tidak ada kamar
-      if (availableRoomTypes.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "No rooms available for $guestTotal guests. Please reduce number of guests.",
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+        if (availableRoomTypes.isEmpty) {
+          roomError =
+              "No rooms available for $guestTotal guests. Please reduce number of guests.";
+        }
+      });
     } catch (e) {
-      print("❌ ERROR: $e");
       setState(() {
         isLoading = false;
+        roomError = "Failed to load room data. Please check your connection.";
       });
     }
   }
@@ -118,7 +110,6 @@ class _BookingPageState extends State<BookingPage> {
     if (checkIn == null || checkOut == null) {
       return 0;
     }
-
     final diff = checkOut!.difference(checkIn!).inDays;
     return diff < 1 ? 0 : diff;
   }
@@ -138,9 +129,42 @@ class _BookingPageState extends State<BookingPage> {
     return roomTotal + addonTotal;
   }
 
+  // Error Message Box Widget (sama seperti di LoginPage)
+  Widget _errorMessageBox(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: errorBg,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error, color: errorRed, size: 15),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: errorText,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> pickDateRange() async {
     DateTime tempCheckIn = checkIn ?? DateTime.now();
     DateTime? tempCheckOut = checkOut;
+
+    setState(() {
+      dateError = null;
+    });
+
     await showDialog(
       context: context,
       builder: (context) {
@@ -451,7 +475,7 @@ class _BookingPageState extends State<BookingPage> {
                                           color: Colors.grey.shade400,
                                         ),
                                         rangeHighlightColor: secondaryBlue,
-                                        rangeHighlightScale: 1.4,
+                                        rangeHighlightScale: 0.8,
                                         withinRangeDecoration: BoxDecoration(
                                           color: Colors.transparent,
                                         ),
@@ -539,6 +563,15 @@ class _BookingPageState extends State<BookingPage> {
                               setState(() {
                                 checkIn = tempCheckIn;
                                 checkOut = tempCheckOut;
+
+                                // Validasi tanggal setelah apply
+                                if (checkIn != null && checkOut != null) {
+                                  if (nights < 1) {
+                                    dateError = "Minimum stay is 1 night.";
+                                  } else {
+                                    dateError = null;
+                                  }
+                                }
                               });
                               Navigator.pop(context);
                             },
@@ -565,9 +598,7 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   String formatDate(DateTime? date) {
-    if (date == null) {
-      return "";
-    }
+    if (date == null) return "";
     return DateFormat('dd MMM yyyy').format(date);
   }
 
@@ -589,23 +620,34 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   Future<void> handleBooking() async {
+    // Reset error
+    setState(() {
+      dateError = null;
+      roomError = null;
+      bookingError = null;
+    });
+
+    // Validasi tanggal
     if (checkIn == null || checkOut == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select check-in and check-out dates first."),
-          backgroundColor: Colors.red,
-        ),
-      );
+      setState(() {
+        dateError = "Please select check-in and check-out dates first.";
+      });
       return;
     }
 
+    // Validasi minimal 1 malam
+    if (nights < 1) {
+      setState(() {
+        dateError = "Minimum stay is 1 night.";
+      });
+      return;
+    }
+
+    // Validasi room types tidak kosong
     if (roomTypes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("No room types available"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      setState(() {
+        roomError = "No room types available for selected date.";
+      });
       return;
     }
 
@@ -663,23 +705,37 @@ class _BookingPageState extends State<BookingPage> {
           );
         }
       } else {
-        if (mounted) {
-          final errorData = json.decode(response.body);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorData['message'] ?? "Failed to create booking"),
-              backgroundColor: Colors.red,
-            ),
-          );
+        final errorData = json.decode(response.body);
+        String errorMessage =
+            errorData['message'] ?? "Failed to create booking";
+
+        if (errorMessage.contains("Room not available")) {
+          errorMessage =
+              "Room is fully booked for selected dates. Please choose different dates.";
+        } else if (errorMessage.contains("guest capacity")) {
+          errorMessage = "Number of guests exceeds room capacity.";
+        } else if (errorMessage.contains("check_out")) {
+          errorMessage = "Check-out date must be after check-in date.";
         }
+
+        setState(() {
+          bookingError = errorMessage;
+        });
       }
     } catch (e) {
       if (mounted) Navigator.pop(context);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
-        );
+
+      String errorMessage = e.toString();
+      if (errorMessage.contains("SocketException")) {
+        errorMessage =
+            "Connection error. Please check your internet connection.";
+      } else if (errorMessage.contains("Timeout")) {
+        errorMessage = "Connection timeout. Please try again.";
       }
+
+      setState(() {
+        bookingError = errorMessage;
+      });
     } finally {
       if (mounted) {
         setState(() {
@@ -802,6 +858,12 @@ class _BookingPageState extends State<BookingPage> {
                                   decoration: BoxDecoration(
                                     color: const Color(0xffF5F5F5),
                                     borderRadius: BorderRadius.circular(8),
+                                    border: dateError != null
+                                        ? Border.all(
+                                            color: errorRed,
+                                            width: 1.4,
+                                          )
+                                        : null,
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -849,6 +911,12 @@ class _BookingPageState extends State<BookingPage> {
                                   decoration: BoxDecoration(
                                     color: const Color(0xffF5F5F5),
                                     borderRadius: BorderRadius.circular(8),
+                                    border: dateError != null
+                                        ? Border.all(
+                                            color: errorRed,
+                                            width: 1.4,
+                                          )
+                                        : null,
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
@@ -909,6 +977,13 @@ class _BookingPageState extends State<BookingPage> {
                             ),
                           ),
                         ),
+
+                        // Date Error Message (kotak merah)
+                        if (dateError != null) ...[
+                          const SizedBox(height: 8),
+                          _errorMessageBox(dateError!),
+                        ],
+
                         const SizedBox(height: 16),
 
                         // Guest Section
@@ -957,12 +1032,21 @@ class _BookingPageState extends State<BookingPage> {
                               onTap: () {
                                 setState(() {
                                   selectedRoomType = index;
+                                  roomError =
+                                      null; // Reset error saat pilih room
                                 });
                               },
                               guestTotal: guestTotal,
                             );
                           },
                         ),
+
+                        // Room Error Message (kotak merah)
+                        if (roomError != null) ...[
+                          const SizedBox(height: 8),
+                          _errorMessageBox(roomError!),
+                        ],
+
                         const SizedBox(height: 8),
 
                         // Add-on Section
@@ -990,6 +1074,12 @@ class _BookingPageState extends State<BookingPage> {
                             );
                           },
                         ),
+
+                        // Booking Error Message (kotak merah)
+                        if (bookingError != null) ...[
+                          const SizedBox(height: 16),
+                          _errorMessageBox(bookingError!),
+                        ],
                       ],
                     ),
                   ),

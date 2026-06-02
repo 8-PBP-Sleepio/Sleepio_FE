@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/addon_model.dart';
 import '../theme/app_colors.dart';
+import '../services/auth_service.dart'; // ← TAMBAHKAN IMPORT
 
 class BookingSummary extends StatelessWidget {
   final String roomName;
@@ -9,7 +10,6 @@ class BookingSummary extends StatelessWidget {
   final int roomPrice;
   final int addonPrice;
   final int totalPrice;
-
   final DateTime checkIn;
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
@@ -37,22 +37,21 @@ class BookingSummary extends StatelessWidget {
     final int adminFee = (totalPrice * 0.02).round();
     final int grandTotal = totalPrice + adminFee;
 
+    // LANGSUNG AMBIL DARI AUTH SERVICE
+    final guestName = AuthService.currentSession?.user['name'] ?? 'Guest';
+    final phoneNumber =
+        AuthService.currentSession?.user['phone']?.toString() ?? '-';
+
     return Container(
       padding: const EdgeInsets.all(14),
-
       decoration: BoxDecoration(
         color: Colors.white,
-
         borderRadius: BorderRadius.circular(8),
-
         border: Border.all(color: Colors.grey.shade300),
       ),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-          // TITLE
           const Text(
             "Your Booking",
             style: TextStyle(
@@ -61,8 +60,15 @@ class BookingSummary extends StatelessWidget {
               fontSize: 14,
             ),
           ),
-
           const SizedBox(height: 12),
+
+          // GUEST NAME
+          _bookingRow(
+            icon: Icons.person_outline,
+            label: "Guest Name",
+            value: guestName,
+          ),
+          const SizedBox(height: 4),
 
           // DATES
           _bookingRow(
@@ -80,54 +86,36 @@ class BookingSummary extends StatelessWidget {
           ),
 
           // ADDON
-          // _bookingRow(
-          //   icon: Icons.add_circle_outline,
-          //   label: "Add-on",
-          //   value: selectedAddons.isEmpty
-          //       ? "-"
-          //       : "${selectedAddons.first.title} x${selectedAddons.first.qty}",
-          // ),
           if (addonPrice > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-
                 children: [
                   Icon(
                     Icons.add_circle_outline,
                     size: 18,
                     color: Colors.grey.shade600,
                   ),
-
                   const SizedBox(width: 10),
-
                   const Expanded(
                     child: Text("Add-on", style: TextStyle(fontSize: 13)),
                   ),
-
                   Expanded(
                     flex: 2,
-
-                    child: selectedAddons.isEmpty
-                        ? const Text("-", textAlign: TextAlign.right)
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-
-                            children: selectedAddons.map((addon) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-
-                                child: Text(
-                                  "${addon.title} x${addon.qty}",
-                                  textAlign: TextAlign.right,
-
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              );
-                            }).toList(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: selectedAddons.map((addon) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            "${addon.title} x${addon.qty}",
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(fontSize: 12),
                           ),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ],
               ),
@@ -139,7 +127,7 @@ class BookingSummary extends StatelessWidget {
           _bookingRow(
             icon: Icons.phone_outlined,
             label: "Phone",
-            value: "082345869314",
+            value: phoneNumber,
           ),
 
           const SizedBox(height: 14),
@@ -153,25 +141,16 @@ class BookingSummary extends StatelessWidget {
               fontSize: 14,
             ),
           ),
-
           const SizedBox(height: 12),
 
           _priceRow("Room Price", currency.format(roomPrice)),
-
           const SizedBox(height: 8),
-
           _priceRow("Add-ons", currency.format(addonPrice)),
-
           const SizedBox(height: 8),
-
           _priceRow("Subtotal", currency.format(totalPrice)),
-
           const SizedBox(height: 8),
-
           _priceRow("Admin Fee", currency.format(adminFee)),
-
           const SizedBox(height: 8),
-
           _priceRow("Total Price", currency.format(grandTotal), isBold: true),
         ],
       ),
@@ -185,17 +164,12 @@ class BookingSummary extends StatelessWidget {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           Icon(icon, size: 18, color: Colors.grey.shade600),
-
           const SizedBox(width: 10),
-
           Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
-
           Text(value, style: const TextStyle(fontSize: 13)),
         ],
       ),
@@ -205,7 +179,6 @@ class BookingSummary extends StatelessWidget {
   Widget _priceRow(String label, String value, {bool isBold = false}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
       children: [
         Text(
           label,
@@ -214,7 +187,6 @@ class BookingSummary extends StatelessWidget {
             fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
           ),
         ),
-
         Text(
           value,
           style: TextStyle(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:intl/intl.dart';
 import '../../models/addon_model.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
@@ -56,6 +57,33 @@ class QrPage extends StatelessWidget {
     paymentMethod: paymentMethod,
   );
 
+  // QR DATA - FORMAT SIMPEL TANPA GARIS PEMBATAS
+  String _getQRData() {
+    final dateFormat = DateFormat('dd/MM/yyyy');
+    final currencyFormat = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+
+    return '''
+SLEEPIO BOOKING DETAILS
+Booking Code: ${bookingCode}
+Guest Name: ${guestName}
+Hotel: ${hotelName}
+Room Type: ${roomName}
+Check-in: ${dateFormat.format(checkIn)}
+Check-out: ${dateFormat.format(checkOut)}
+Nights: ${nights}
+Room Price: ${currencyFormat.format(roomPrice)}
+Add-ons: ${currencyFormat.format(addonPrice)}
+Admin Fee: ${currencyFormat.format(adminFee)}
+Total: ${currencyFormat.format(totalPrice)}
+Payment: ${paymentMethod}
+Status: PAID
+''';
+  }
+
   Future<void> _downloadReceipt(BuildContext context) async {
     try {
       final receiptData = _receiptData;
@@ -79,25 +107,26 @@ class QrPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currencyFormat = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    final dateFormat = DateFormat('dd MMM yyyy');
+
     return Scaffold(
       backgroundColor: const Color(0xffF7F7F7),
-
       appBar: AppBar(
         title: const Text(
           "QR Booking",
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
-
         centerTitle: true,
-
         backgroundColor: Colors.white,
-
         elevation: 0,
       ),
-
       body: Padding(
         padding: const EdgeInsets.all(18),
-
         child: Column(
           children: [
             const SizedBox(height: 14),
@@ -105,14 +134,10 @@ class QrPage extends StatelessWidget {
             // QR CARD
             Container(
               width: double.infinity,
-
               padding: const EdgeInsets.all(14),
-
               decoration: BoxDecoration(
                 color: Colors.white,
-
                 borderRadius: BorderRadius.circular(8),
-
                 boxShadow: [
                   BoxShadow(
                     blurRadius: 12,
@@ -120,36 +145,41 @@ class QrPage extends StatelessWidget {
                   ),
                 ],
               ),
-
               child: Column(
                 children: [
-                  // QR
+                  // QR CODE
                   QrImageView(
-                    data: bookingCode,
+                    data: _getQRData(),
                     version: QrVersions.auto,
-                    size: 176,
+                    size: 180,
+                    errorCorrectionLevel: QrErrorCorrectLevel.M,
                   ),
-
                   const SizedBox(height: 12),
-
-                  Text(
-                    bookingCode,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      bookingCode,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   Divider(color: Colors.grey.shade300),
-
                   const SizedBox(height: 14),
 
-                  // DETAIL
+                  // DETAIL BOOKING
                   Align(
                     alignment: Alignment.centerLeft,
-
                     child: Text(
                       guestName,
                       style: TextStyle(
@@ -159,26 +189,48 @@ class QrPage extends StatelessWidget {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 10),
-
                   Align(
                     alignment: Alignment.centerLeft,
-
                     child: Text(
                       hotelName,
                       style: TextStyle(fontSize: 13, color: Colors.black87),
                     ),
                   ),
-
-                  const SizedBox(height: 8),
-
+                  const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerLeft,
-
                     child: Text(
-                      "${checkIn.day}/${checkIn.month}/${checkIn.year} - ${checkOut.day}/${checkOut.month}/${checkOut.year}",
+                      roomName,
                       style: TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "${dateFormat.format(checkIn)} → ${dateFormat.format(checkOut)}",
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "${nights} night(s) • ${currencyFormat.format(totalPrice)}",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "Payment: $paymentMethod",
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                   ),
                 ],
@@ -187,26 +239,44 @@ class QrPage extends StatelessWidget {
 
             const Spacer(),
 
-            // BUTTON
+            // HINT TEXT
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "Show this QR code to hotel staff for check-in verification",
+                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // BUTTON DOWNLOAD PDF
             SizedBox(
               width: double.infinity,
               height: 48,
-
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
-
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
-
                   elevation: 4,
                 ),
-
                 onPressed: () => _downloadReceipt(context),
-
                 child: const Text(
-                  "Download PDF",
+                  "Download PDF Receipt",
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 14,
@@ -215,7 +285,6 @@ class QrPage extends StatelessWidget {
                 ),
               ),
             ),
-
             const SizedBox(height: 14),
           ],
         ),

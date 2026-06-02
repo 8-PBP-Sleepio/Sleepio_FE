@@ -8,7 +8,7 @@ import '../../client/payment_client.dart';
 import 'dart:convert';
 
 class CheckoutPage extends StatefulWidget {
-  final int bookingId; // ← TAMBAHKAN INI
+  final int bookingId;
   final String bookingCode;
   final String roomName;
   final int nights;
@@ -23,7 +23,7 @@ class CheckoutPage extends StatefulWidget {
 
   const CheckoutPage({
     super.key,
-    required this.bookingId, // ← TAMBAHKAN
+    required this.bookingId,
     required this.bookingCode,
     required this.roomName,
     required this.nights,
@@ -43,8 +43,41 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   static const Color primaryBlue = Color(0xff4054B2);
+  static const Color errorRed = Color(0xFFFF5C5C);
+  static const Color errorBg = Color(0xFFFFDCDC);
+  static const Color errorText = Color(0xFFFF3B3B);
+
   String selectedPayment = "";
   bool isProcessing = false;
+  String? paymentMethodError; // Error untuk metode pembayaran
+
+  // Error Message Box Widget (sama seperti di LoginPage)
+  Widget _errorMessageBox(String message) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: errorBg,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error, color: errorRed, size: 15),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: errorText,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _processPayment() async {
     if (isProcessing) return;
@@ -55,7 +88,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final grandTotal = widget.totalPrice + adminFee;
 
     try {
-      // 🔥 PANGGIL API PAYMENT
       final response = await PaymentClient.create(
         bookingId: widget.bookingId,
         paymentMethod: selectedPayment,
@@ -67,7 +99,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final data = json.decode(response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        // Navigasi ke halaman sukses
         if (selectedPayment == "QRIS") {
           Navigator.pushReplacement(
             context,
@@ -201,6 +232,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  void _handlePayment() {
+    // Reset error
+    setState(() {
+      paymentMethodError = null;
+    });
+
+    // Validasi pemilihan metode pembayaran
+    if (selectedPayment.isEmpty) {
+      setState(() {
+        paymentMethodError = "Please select a payment method.";
+      });
+      return;
+    }
+
+    showConfirmDialog();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -279,17 +327,32 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   PaymentMethodTile(
                     title: "Bank Central Asia (BCA)",
                     isSelected: selectedPayment == "BCA",
-                    onTap: () => setState(() => selectedPayment = "BCA"),
+                    onTap: () {
+                      setState(() {
+                        selectedPayment = "BCA";
+                        paymentMethodError = null; // Reset error saat pilih
+                      });
+                    },
                   ),
                   PaymentMethodTile(
                     title: "Bank Rakyat Indonesia (BRI)",
                     isSelected: selectedPayment == "BRI",
-                    onTap: () => setState(() => selectedPayment = "BRI"),
+                    onTap: () {
+                      setState(() {
+                        selectedPayment = "BRI";
+                        paymentMethodError = null;
+                      });
+                    },
                   ),
                   PaymentMethodTile(
                     title: "Bank Negara Indonesia (BNI)",
                     isSelected: selectedPayment == "BNI",
-                    onTap: () => setState(() => selectedPayment = "BNI"),
+                    onTap: () {
+                      setState(() {
+                        selectedPayment = "BNI";
+                        paymentMethodError = null;
+                      });
+                    },
                   ),
                   const SizedBox(height: 10),
                   const Text(
@@ -304,8 +367,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   PaymentMethodTile(
                     title: "QRIS",
                     isSelected: selectedPayment == "QRIS",
-                    onTap: () => setState(() => selectedPayment = "QRIS"),
+                    onTap: () {
+                      setState(() {
+                        selectedPayment = "QRIS";
+                        paymentMethodError = null;
+                      });
+                    },
                   ),
+
+                  // Error Message (kotak merah)
+                  if (paymentMethodError != null) ...[
+                    const SizedBox(height: 16),
+                    _errorMessageBox(paymentMethodError!),
+                  ],
                 ],
               ),
             ),
@@ -331,25 +405,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                onPressed: () {
-                  if (selectedPayment.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Please select a payment method."),
+                onPressed: isProcessing ? null : _handlePayment,
+                child: isProcessing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        "Payment",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
-                    );
-                    return;
-                  }
-                  showConfirmDialog();
-                },
-                child: const Text(
-                  "Payment",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
               ),
             ),
           ),

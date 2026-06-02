@@ -1,7 +1,7 @@
 class ApiConfig {
   const ApiConfig._();
 
-  static const String _defaultBaseUrl = 'http://10.32.248.80:8000/api/v1';
+  static const String _defaultBaseUrl = 'http://192.168.100.11:8000/api/v1';
 
   static const String _definedBaseUrl = String.fromEnvironment(
     'API_BASE_URL',

@@ -13,7 +13,6 @@ class AddonModel {
   });
 
   factory AddonModel.fromJson(Map<String, dynamic> json) {
-    print("🟡 Parsing addon JSON: ${json['name']}");
     return AddonModel(
       id: json["id"],
       title: json["name"],
