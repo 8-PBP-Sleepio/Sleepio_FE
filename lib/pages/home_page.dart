@@ -6,7 +6,7 @@ class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     this.showLoginSuccess = false,
-    this.loginSuccessMessage = 'Login berhasil',
+    this.loginSuccessMessage = 'Login successful',
   });
 
   final bool showLoginSuccess;

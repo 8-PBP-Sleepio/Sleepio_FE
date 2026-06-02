@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -30,7 +31,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String savedName = 'Jane';
   String savedEmail = 'jane123@gmail.com';
-  String savedPhone = '0821-3456-7890';
+  String savedPhone = '';
 
   String? nameError;
   String? emailError;
@@ -46,6 +47,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _loadProfileFromSession();
     _syncControllers();
+    unawaited(_refreshProfileFromServer());
 
     nameC.addListener(_handleNameChanged);
     emailC.addListener(_handleEmailChanged);
@@ -57,6 +59,24 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = AuthService.currentSession?.user;
     if (user == null) return;
 
+    _applyProfileData(user);
+  }
+
+  Future<void> _refreshProfileFromServer() async {
+    try {
+      final profile = await AuthService.fetchProfile();
+      if (!mounted) return;
+
+      setState(() {
+        _applyProfileData(profile);
+        if (!isEditing) _syncControllers();
+      });
+    } catch (_) {
+      // Keep local session values when profile refresh is unavailable.
+    }
+  }
+
+  void _applyProfileData(Map<String, dynamic> user) {
     savedName = _readUserValue(user, const ['name', 'username'], savedName);
     savedEmail = _readUserValue(user, const ['email'], savedEmail);
     savedPhone = _readUserValue(user, const [
@@ -165,19 +185,38 @@ class _ProfilePageState extends State<ProfilePage> {
     final confirmed = await _showSaveConfirmation();
     if (confirmed != true || !mounted) return;
 
-    setState(() {
-      savedName = nameC.text.trim();
-      savedEmail = emailC.text.trim();
-      savedPhone = phoneC.text.trim();
-      isEditing = false;
-      _syncControllers();
-    });
+    try {
+      final profile = await AuthService.updateProfile(
+        name: nameC.text.trim(),
+        email: emailC.text.trim(),
+        phone: phoneC.text.trim(),
+        password: passwordC.text == '********' ? null : passwordC.text,
+      );
 
-    final user = AuthService.currentSession?.user;
-    if (user != null) {
-      user['name'] = savedName;
-      user['email'] = savedEmail;
-      user['phone'] = savedPhone;
+      if (!mounted) return;
+
+      setState(() {
+        _applyProfileData(profile);
+        isEditing = false;
+        _syncControllers();
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.message,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: errorRed,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(18),
+          duration: const Duration(seconds: 2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+      return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(

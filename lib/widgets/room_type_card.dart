@@ -23,7 +23,7 @@ class RoomTypeCard extends StatelessWidget {
     return GestureDetector(
       onTap: isAvailable
           ? onTap
-          : null, // 🔥 Tidak bisa tap jika kapasitas kurang
+          : null, // Disable tap when capacity is insufficient.
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -39,7 +39,7 @@ class RoomTypeCard extends StatelessWidget {
               : !isAvailable
               ? Colors
                     .grey
-                    .shade100 // 🔥 Warna abu-abu jika tidak available
+                    .shade100 // Grey color when unavailable.
               : Colors.white,
         ),
         child: Row(

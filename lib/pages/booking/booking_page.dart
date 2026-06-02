@@ -95,7 +95,7 @@ class _BookingPageState extends State<BookingPage> {
         isLoading = false;
       });
 
-      // Tampilkan error jika tidak ada kamar
+      // Show an error when no rooms are available.
       if (availableRoomTypes.isEmpty && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

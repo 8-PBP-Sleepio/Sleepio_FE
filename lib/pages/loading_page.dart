@@ -8,7 +8,7 @@ class LoadingPage extends StatefulWidget {
   const LoadingPage({
     super.key,
     this.showLoginSuccess = false,
-    this.loginSuccessMessage = 'Login berhasil',
+    this.loginSuccessMessage = 'Login successful',
   });
 
   final bool showLoginSuccess;

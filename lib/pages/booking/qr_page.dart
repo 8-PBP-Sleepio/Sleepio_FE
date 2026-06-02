@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/addon_model.dart';
+import '../../services/auth_service.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
 
@@ -19,7 +20,7 @@ class QrPage extends StatelessWidget {
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
-  final String guestName;
+  final String? guestName;
 
   const QrPage({
     super.key,
@@ -36,7 +37,7 @@ class QrPage extends StatelessWidget {
     required this.checkOut,
     required this.selectedAddons,
     required this.paymentMethod,
-    this.guestName = 'Jane',
+    this.guestName,
   });
 
   ReceiptPdfData get _receiptData => ReceiptPdfData(
@@ -52,9 +53,26 @@ class QrPage extends StatelessWidget {
     checkIn: checkIn,
     checkOut: checkOut,
     selectedAddons: selectedAddons,
-    guestName: guestName,
+    guestName: _guestName,
+    guestEmail: _userValue(const ['email'], '-'),
+    guestPhone: _userValue(const ['phone', 'phone_number', 'no_hp'], '-'),
     paymentMethod: paymentMethod,
   );
+
+  String get _guestName =>
+      guestName ?? _userValue(const ['name', 'username'], '-');
+
+  String _userValue(List<String> keys, String fallback) {
+    final user = AuthService.currentSession?.user;
+    if (user == null) return fallback;
+
+    for (final key in keys) {
+      final value = user[key]?.toString().trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+
+    return fallback;
+  }
 
   Future<void> _downloadReceipt(BuildContext context) async {
     try {
@@ -151,7 +169,7 @@ class QrPage extends StatelessWidget {
                     alignment: Alignment.centerLeft,
 
                     child: Text(
-                      guestName,
+                      _guestName,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,

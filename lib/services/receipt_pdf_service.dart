@@ -20,9 +20,9 @@ class ReceiptPdfData {
     required this.checkOut,
     required this.selectedAddons,
     this.bookingDate,
-    this.guestName = 'Jane',
-    this.guestEmail = 'jane123@gmail.com',
-    this.guestPhone = '+62 812-3456-7890',
+    this.guestName = '-',
+    this.guestEmail = '-',
+    this.guestPhone = '-',
     this.paymentMethod = 'Paid',
   });
 

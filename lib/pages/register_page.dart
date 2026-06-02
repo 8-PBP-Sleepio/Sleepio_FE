@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
-import 'loading_page.dart';
+import 'login_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, this.initialEmail});
@@ -107,13 +107,15 @@ class _RegisterPageState extends State<RegisterPage> {
     return nameError == null && emailError == null && passwordError == null;
   }
 
-  void _goToLoading(String successMessage) {
+  void _goToLoginAfterRegister() {
+    AuthService.currentSession = null;
+
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => LoadingPage(
-          showLoginSuccess: true,
-          loginSuccessMessage: successMessage,
+        builder: (_) => LoginPage(
+          initialEmail: emailC.text.trim(),
+          registerSuccessMessage: 'Register successful. Please login.',
         ),
       ),
     );
@@ -140,7 +142,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
-      _goToLoading('Register successful');
+      _goToLoginAfterRegister();
     } on AuthException catch (error) {
       if (!mounted) return;
 

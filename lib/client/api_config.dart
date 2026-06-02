@@ -1,7 +1,7 @@
 class ApiConfig {
   const ApiConfig._();
 
-  static const String _defaultBaseUrl = 'http://10.32.248.80:8000/api/v1';
+  static const String _defaultBaseUrl = 'http://10.32.248.80:8000/api';
 
   static const String _definedBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -9,13 +9,7 @@ class ApiConfig {
   );
 
   static String get baseUrl {
-    final value = _definedBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-
-    if (value.endsWith('/api')) {
-      return '$value/v1';
-    }
-
-    return value;
+    return _definedBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
   }
 
   static Uri uri(String path, {Map<String, String>? queryParameters}) {

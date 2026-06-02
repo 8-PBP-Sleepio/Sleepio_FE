@@ -7,7 +7,10 @@ import 'loading_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.initialEmail, this.registerSuccessMessage});
+
+  final String? initialEmail;
+  final String? registerSuccessMessage;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -43,9 +46,29 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
+    emailC.text = widget.initialEmail ?? '';
     emailC.addListener(_handleEmailChanged);
     passwordC.addListener(_handlePasswordChanged);
     unawaited(_initializeGoogleSignIn());
+
+    if (widget.registerSuccessMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.registerSuccessMessage!),
+            backgroundColor: const Color(0xFF39C777),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(14),
+            duration: const Duration(seconds: 2),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      });
+    }
   }
 
   bool _isValidEmail(String email) {
@@ -178,7 +201,8 @@ class _LoginPageState extends State<LoginPage> {
 
     return message.contains('email not found') ||
         message.contains('email is incorrect') ||
-        message.contains('email belum terdaftar') ||
+        message.contains('email is not registered') ||
+        message.contains('account is not registered') ||
         message.contains('not registered');
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import '../../models/addon_model.dart';
+import '../../services/auth_service.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
 import 'qr_page.dart';
@@ -52,8 +53,23 @@ class PaymentSuccessPage extends StatelessWidget {
     checkIn: checkIn,
     checkOut: checkOut,
     selectedAddons: selectedAddons,
+    guestName: _userValue(const ['name', 'username'], '-'),
+    guestEmail: _userValue(const ['email'], '-'),
+    guestPhone: _userValue(const ['phone', 'phone_number', 'no_hp'], '-'),
     paymentMethod: paymentMethod,
   );
+
+  String _userValue(List<String> keys, String fallback) {
+    final user = AuthService.currentSession?.user;
+    if (user == null) return fallback;
+
+    for (final key in keys) {
+      final value = user[key]?.toString().trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+
+    return fallback;
+  }
 
   Future<void> _downloadReceipt(BuildContext context) async {
     try {

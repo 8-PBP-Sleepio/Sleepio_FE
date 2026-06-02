@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../client/api_config.dart';
+
 class AuthSession {
   const AuthSession({
     required this.tokenType,
@@ -29,7 +31,7 @@ class AuthException implements Exception {
 class AuthService {
   AuthService._();
 
-  static const String baseUrl = 'http://192.168.94.100:8000/api';
+  static String get baseUrl => ApiConfig.baseUrl;
   static AuthSession? currentSession;
 
   static Map<String, String> get jsonHeaders => const {
@@ -51,7 +53,7 @@ class AuthService {
     required String password,
   }) {
     return _postAuth(
-      '/auth/login',
+      'auth/login',
       body: {
         'email': email,
         'password': password,
@@ -60,13 +62,13 @@ class AuthService {
     );
   }
 
-  static Future<AuthSession> register({
+  static Future<Map<String, dynamic>> register({
     required String name,
     required String email,
     required String password,
   }) {
-    return _postAuth(
-      '/auth/register',
+    return _postRegister(
+      'auth/register',
       body: {
         'name': name,
         'email': email,
@@ -79,7 +81,7 @@ class AuthService {
 
   static Future<AuthSession> loginWithGoogle({required String idToken}) {
     return _postAuth(
-      '/auth/google',
+      'auth/google',
       body: {'id_token': idToken, 'device_name': 'sleepio_flutter'},
     );
   }
@@ -88,25 +90,121 @@ class AuthService {
     final session = currentSession;
     if (session == null) return;
 
-    final response = await http
-        .post(Uri.parse('$baseUrl/auth/logout'), headers: authHeaders)
-        .timeout(const Duration(seconds: 15));
+    try {
+      final response = await http
+          .post(ApiConfig.uri('auth/logout'), headers: authHeaders)
+          .timeout(const Duration(seconds: 15));
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw AuthException(_messageFromResponse(response));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromResponse(response));
+      }
+
+      currentSession = null;
+    } on TimeoutException {
+      throw AuthException(
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
+      );
+    } on FormatException {
+      throw const AuthException('Server response is not valid JSON.');
     }
-
-    currentSession = null;
   }
 
-  static Future<AuthSession> _postAuth(
+  static Future<Map<String, dynamic>> fetchProfile() async {
+    try {
+      final response = await http
+          .get(ApiConfig.uri('profile'), headers: authHeaders)
+          .timeout(const Duration(seconds: 15));
+
+      final payload = _decodeResponse(response);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromPayload(payload, response.statusCode));
+      }
+
+      final data = payload['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const AuthException(
+          'Profile response from the server is invalid.',
+        );
+      }
+
+      _updateCurrentUser(data);
+      return data;
+    } on TimeoutException {
+      throw AuthException(
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
+      );
+    } on FormatException {
+      throw const AuthException('Server response is not valid JSON.');
+    }
+  }
+
+  static Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    String? password,
+  }) async {
+    final body = <String, dynamic>{
+      'name': name,
+      'email': email,
+      'phone': phone,
+      if (password != null && password.trim().isNotEmpty) 'password': password,
+    };
+
+    try {
+      final response = await http
+          .patch(
+            ApiConfig.uri('profile'),
+            headers: authHeaders,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final payload = _decodeResponse(response);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromPayload(payload, response.statusCode));
+      }
+
+      final data = payload['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const AuthException(
+          'Profile response from the server is invalid.',
+        );
+      }
+
+      _updateCurrentUser(data);
+      return data;
+    } on TimeoutException {
+      throw AuthException(
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
+      );
+    } on FormatException {
+      throw const AuthException('Server response is not valid JSON.');
+    }
+  }
+
+  static Future<Map<String, dynamic>> _postRegister(
     String path, {
     required Map<String, dynamic> body,
   }) async {
     try {
       final response = await http
           .post(
-            Uri.parse('$baseUrl$path'),
+            ApiConfig.uri(path),
             headers: jsonHeaders,
             body: jsonEncode(body),
           )
@@ -120,18 +218,69 @@ class AuthService {
 
       if (payload['status'] != true) {
         throw AuthException(
-          payload['message']?.toString() ?? 'Request auth gagal.',
+          _englishErrorMessage(
+            payload['message']?.toString() ?? 'Register request failed.',
+          ),
+        );
+      }
+
+      final data = payload['data'];
+      if (data is! Map<String, dynamic>) return <String, dynamic>{};
+
+      final user = data['user'];
+      return user is Map<String, dynamic> ? user : <String, dynamic>{};
+    } on TimeoutException {
+      throw AuthException(
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
+      );
+    } on FormatException {
+      throw const AuthException('Server response is not valid JSON.');
+    }
+  }
+
+  static Future<AuthSession> _postAuth(
+    String path, {
+    required Map<String, dynamic> body,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            ApiConfig.uri(path),
+            headers: jsonHeaders,
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final payload = _decodeResponse(response);
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromPayload(payload, response.statusCode));
+      }
+
+      if (payload['status'] != true) {
+        throw AuthException(
+          _englishErrorMessage(
+            payload['message']?.toString() ?? 'Authentication request failed.',
+          ),
         );
       }
 
       final data = payload['data'];
       if (data is! Map<String, dynamic>) {
-        throw const AuthException('Response auth dari server tidak valid.');
+        throw const AuthException(
+          'Authentication response from the server is invalid.',
+        );
       }
 
       final token = data['access_token']?.toString();
       if (token == null || token.isEmpty) {
-        throw const AuthException('Token auth tidak ditemukan dari server.');
+        throw const AuthException(
+          'Authentication token was not found in the server response.',
+        );
       }
 
       final user = data['user'] is Map<String, dynamic>
@@ -148,15 +297,21 @@ class AuthService {
       return session;
     } on TimeoutException {
       throw AuthException(
-        'Koneksi ke server timeout di $baseUrl. Cek alamat API atau backend.',
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
       );
     } on http.ClientException {
       throw AuthException(
-        'Tidak bisa terhubung ke server. Pastikan backend berjalan di $baseUrl.',
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
       );
     } on FormatException {
-      throw const AuthException('Response server bukan JSON yang valid.');
+      throw const AuthException('Server response is not valid JSON.');
     }
+  }
+
+  static void _updateCurrentUser(Map<String, dynamic> user) {
+    currentSession?.user
+      ?..clear()
+      ..addAll(user);
   }
 
   static Map<String, dynamic> _decodeResponse(http.Response response) {
@@ -175,18 +330,20 @@ class AuthService {
         response.statusCode,
       );
     } on FormatException {
-      return 'Request gagal (${response.statusCode}).';
+      return 'Request failed (${response.statusCode}).';
     }
   }
 
   static String _messageFromPayload(Map<String, dynamic> payload, int status) {
     final firstError = _firstValidationError(payload['errors']);
-    if (firstError != null) return firstError;
+    if (firstError != null) return _englishErrorMessage(firstError);
 
     final message = payload['message']?.toString();
-    if (message != null && message.isNotEmpty) return message;
+    if (message != null && message.isNotEmpty) {
+      return _englishErrorMessage(message);
+    }
 
-    return 'Request gagal ($status).';
+    return 'Request failed ($status).';
   }
 
   static String? _firstValidationError(Object? errors) {
@@ -203,5 +360,56 @@ class AuthService {
     }
 
     return null;
+  }
+
+  static String _englishErrorMessage(String message) {
+    final text = message.trim();
+    if (text.isEmpty) return 'Request failed.';
+
+    final normalized = text.toLowerCase();
+
+    if (normalized.contains('email belum terdaftar') ||
+        normalized.contains('email tidak terdaftar')) {
+      return 'Email is not registered.';
+    }
+
+    if (normalized.contains('email atau password') &&
+        normalized.contains('salah')) {
+      return 'Email or password is incorrect.';
+    }
+
+    if (normalized.contains('password salah') ||
+        normalized.contains('kata sandi salah')) {
+      return 'Password is incorrect.';
+    }
+
+    if (normalized.contains('request register gagal')) {
+      return 'Register request failed.';
+    }
+
+    if (normalized.contains('request auth gagal')) {
+      return 'Authentication request failed.';
+    }
+
+    if (normalized.contains('request gagal')) {
+      return 'Request failed.';
+    }
+
+    if (normalized.contains('response server bukan json')) {
+      return 'Server response is not valid JSON.';
+    }
+
+    if (normalized.contains('response') &&
+        normalized.contains('server') &&
+        normalized.contains('tidak valid')) {
+      return 'Server response is invalid.';
+    }
+
+    if (normalized.contains('token auth') &&
+        normalized.contains('tidak ditemukan')) {
+      return 'Authentication token was not found in the server response.';
+    }
+
+    return text;
   }
 }
