@@ -22,10 +22,13 @@ class _LoadingPageState extends State<LoadingPage>
     with SingleTickerProviderStateMixin {
   static const Color loaderBlue = Color(0xFF315DBB);
   static const Color loaderGrey = Color(0xFFD4D4D4);
+  static const Duration loadingAnimationDuration = Duration(milliseconds: 2600);
+  static const Duration fullBlueHoldDuration = Duration(milliseconds: 520);
 
   late final AnimationController _controller;
   late final Animation<double> _arcColorProgress;
   late final Animation<double> _circleProgress;
+  late final Animation<double> _coverProgress;
 
   @override
   void initState() {
@@ -33,7 +36,7 @@ class _LoadingPageState extends State<LoadingPage>
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2300),
+      duration: loadingAnimationDuration,
     );
     _arcColorProgress = CurvedAnimation(
       parent: _controller,
@@ -41,24 +44,35 @@ class _LoadingPageState extends State<LoadingPage>
     );
     _circleProgress = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.58, 1, curve: Curves.easeInOutCubic),
+      curve: const Interval(0.36, 0.68, curve: Curves.easeOutCubic),
+    );
+    _coverProgress = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.68, 0.93, curve: Curves.easeInOutCubic),
     );
 
-    _controller.forward();
+    unawaited(_runLoadingSequence());
+  }
 
-    Timer(const Duration(milliseconds: 2450), () {
-      if (!mounted) return;
+  Future<void> _runLoadingSequence() async {
+    try {
+      await _controller.forward().orCancel;
+      await Future<void>.delayed(fullBlueHoldDuration);
+    } catch (_) {
+      return;
+    }
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => HomePage(
-            showLoginSuccess: widget.showLoginSuccess,
-            loginSuccessMessage: widget.loginSuccessMessage,
-          ),
+    if (!mounted) return;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HomePage(
+          showLoginSuccess: widget.showLoginSuccess,
+          loginSuccessMessage: widget.loginSuccessMessage,
         ),
-      );
-    });
+      ),
+    );
   }
 
   @override
@@ -70,12 +84,10 @@ class _LoadingPageState extends State<LoadingPage>
   @override
   Widget build(BuildContext context) {
     final mediaSize = MediaQuery.sizeOf(context);
-    final endDiameter =
-        math.sqrt(
-          mediaSize.width * mediaSize.width +
-              mediaSize.height * mediaSize.height,
-        ) *
-        1.35;
+    final circleEndDiameter =
+        (math.min(mediaSize.width, mediaSize.height) * 0.62)
+            .clamp(180.0, 260.0)
+            .toDouble();
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -84,10 +96,20 @@ class _LoadingPageState extends State<LoadingPage>
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, child) {
+            final coverProgress = _coverProgress.value;
             final circleDiameter = Tween<double>(
               begin: 18,
-              end: endDiameter,
+              end: circleEndDiameter,
             ).transform(_circleProgress.value);
+            final coverWidth = mediaSize.width + 2;
+            final coverHeight = mediaSize.height + 2;
+            final blueShapeWidth =
+                circleDiameter +
+                ((coverWidth - circleDiameter) * coverProgress);
+            final blueShapeHeight =
+                circleDiameter +
+                ((coverHeight - circleDiameter) * coverProgress);
+            final blueShapeRadius = (circleDiameter / 2) * (1 - coverProgress);
             final spinnerOpacity = _circleProgress.value == 0
                 ? 1.0
                 : (1 - (_circleProgress.value * 3)).clamp(0.0, 1.0);
@@ -95,14 +117,15 @@ class _LoadingPageState extends State<LoadingPage>
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (_circleProgress.value > 0)
+                const ColoredBox(color: Colors.white),
+                if (_circleProgress.value > 0 || coverProgress > 0)
                   Center(
                     child: Container(
-                      width: circleDiameter,
-                      height: circleDiameter,
-                      decoration: const BoxDecoration(
+                      width: blueShapeWidth,
+                      height: blueShapeHeight,
+                      decoration: BoxDecoration(
                         color: loaderBlue,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(blueShapeRadius),
                       ),
                     ),
                   ),

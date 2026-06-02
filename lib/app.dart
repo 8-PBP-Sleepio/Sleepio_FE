@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'pages/booking/booking_page.dart';
+
+import 'pages/splash_page.dart';
 import 'theme/app_colors.dart';
 
 class SleepioApp extends StatelessWidget {
@@ -28,7 +29,7 @@ class SleepioApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const BookingPage(),
+      home: const SplashPage(),
     );
   }
 }
