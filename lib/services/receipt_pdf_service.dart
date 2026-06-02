@@ -209,12 +209,12 @@ class ReceiptPdfService {
 
   static pw.Widget _infoRow(String label, String value) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 3.8),
+      padding: const pw.EdgeInsets.fromLTRB(10, 3.8, 0, 3.8),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.SizedBox(
-            width: 114,
+            width: 104,
             child: pw.Text(
               label,
               style: pw.TextStyle(
@@ -280,7 +280,7 @@ class ReceiptPdfService {
     );
 
     return pw.Padding(
-      padding: pw.EdgeInsets.only(left: indent, top: 3, bottom: 3),
+      padding: pw.EdgeInsets.only(left: 10 + indent, top: 3, bottom: 3),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
