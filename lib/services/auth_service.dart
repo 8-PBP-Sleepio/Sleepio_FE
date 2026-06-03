@@ -109,18 +109,31 @@ class AuthService {
       throw AuthException('User not logged in');
     }
 
+    print('📡 Fetching profile from API...');
+
     final response = await http
         .get(Uri.parse('$baseUrl/profile'), headers: authHeaders)
         .timeout(const Duration(seconds: 15));
 
     final payload = _decodeResponse(response);
+    print('Response status: ${response.statusCode}');
+    print('Response body: $payload');
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw AuthException(_messageFromPayload(payload, response.statusCode));
     }
 
-    final userData = payload['data'] as Map<String, dynamic>;
+    if (payload['status'] != true) {
+      throw AuthException(
+        payload['message']?.toString() ?? 'Failed to get profile',
+      );
+    }
 
+    final userData = payload['data'] as Map<String, dynamic>;
+    print('User data: ${userData['name']}');
+    print('Profile photo URL: ${userData['profile_photo_url']}');
+
+    // Update session with latest user data
     currentSession = AuthSession(
       tokenType: session.tokenType,
       accessToken: session.accessToken,

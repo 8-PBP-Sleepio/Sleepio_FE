@@ -50,43 +50,11 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _loadProfileFromSession();
     _syncControllers();
-    _refreshProfileFromBackend();
 
     nameC.addListener(_handleNameChanged);
     emailC.addListener(_handleEmailChanged);
     phoneC.addListener(_handlePhoneChanged);
     passwordC.addListener(_handlePasswordChanged);
-  }
-
-  Future<void> _refreshProfileFromBackend() async {
-    try {
-      final userData = await AuthService.getProfile();
-
-      // Ambil profile_photo dari response
-      String? profilePhoto = userData['profile_photo'] as String?;
-
-      // Buat URL sendiri jika tidak ada profile_photo_url
-      String? photoUrl;
-      if (profilePhoto != null && profilePhoto.isNotEmpty) {
-        photoUrl = '${AuthService.baseUrl}/storage/$profilePhoto';
-      }
-
-      setState(() {
-        savedName = userData['name'] ?? savedName;
-        savedEmail = userData['email'] ?? savedEmail;
-        savedPhone = userData['phone'] ?? savedPhone;
-
-        if (photoUrl != null && photoUrl.isNotEmpty) {
-          savedAvatarPath = photoUrl;
-          hasCustomAvatar = true;
-        }
-        // JANGAN set hasCustomAvatar = false jika tidak ada foto
-
-        _syncControllers();
-      });
-    } catch (e) {
-      print('Error refreshing profile: $e');
-    }
   }
 
   void _loadProfileFromSession() {
@@ -448,7 +416,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _openCamera() async {
-    final result = await Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => CameraScreen(
@@ -458,16 +426,39 @@ class _ProfilePageState extends State<ProfilePage> {
                 file.path,
               );
 
-              final photoUrl = updatedUser['profile_photo_url'] as String?;
+              String? photoUrl = updatedUser['profile_photo_url'] as String?;
 
-              setState(() {
-                savedAvatarPath = photoUrl ?? file.path;
-                hasCustomAvatar = true;
-              });
-              // Force rebuild
-              setState(() {});
+              // Perbaiki URL localhost ke ngrok
+              if (photoUrl != null && photoUrl.contains('localhost')) {
+                photoUrl = photoUrl.replaceAll(
+                  'http://localhost',
+                  'https://zombie-imprint-safeness.ngrok-free.dev',
+                );
+              }
+
+              // Jika masih null, buat sendiri dari profile_photo
+              if (photoUrl == null || photoUrl.isEmpty) {
+                final profilePhoto = updatedUser['profile_photo'] as String?;
+                if (profilePhoto != null && profilePhoto.isNotEmpty) {
+                  photoUrl =
+                      'https://zombie-imprint-safeness.ngrok-free.dev/storage/$profilePhoto';
+                }
+              }
+
+              if (mounted) {
+                setState(() {
+                  savedAvatarPath = photoUrl ?? file.path;
+                  hasCustomAvatar = true;
+                });
+              }
             } catch (e) {
               print('Error: $e');
+              if (mounted) {
+                setState(() {
+                  savedAvatarPath = file.path;
+                  hasCustomAvatar = true;
+                });
+              }
             }
           },
         ),
@@ -484,36 +475,36 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (pickedFile != null && mounted) {
       try {
-        // Upload foto ke backend
         final updatedUser = await AuthService.updateProfilePhoto(
           pickedFile.path,
         );
 
-        final photoUrl = updatedUser['profile_photo_url'] as String?;
+        String? photoUrl = updatedUser['profile_photo_url'] as String?;
+
+        if (photoUrl != null && photoUrl.contains('localhost')) {
+          photoUrl = photoUrl.replaceAll(
+            'http://localhost',
+            'https://zombie-imprint-safeness.ngrok-free.dev',
+          );
+        }
+
+        if (photoUrl == null || photoUrl.isEmpty) {
+          final profilePhoto = updatedUser['profile_photo'] as String?;
+          if (profilePhoto != null && profilePhoto.isNotEmpty) {
+            photoUrl =
+                'https://zombie-imprint-safeness.ngrok-free.dev/storage/$profilePhoto';
+          }
+        }
 
         setState(() {
           savedAvatarPath = photoUrl ?? pickedFile.path;
           hasCustomAvatar = true;
         });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Profile photo updated successfully'),
-              backgroundColor: Color(0xFF39C777),
-              duration: Duration(seconds: 2),
-            ),
-          );
-        }
       } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to update photo: ${e.toString()}'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
+        setState(() {
+          savedAvatarPath = pickedFile.path;
+          hasCustomAvatar = true;
+        });
       }
     }
   }
