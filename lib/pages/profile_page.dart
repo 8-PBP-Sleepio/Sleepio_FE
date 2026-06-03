@@ -50,11 +50,43 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _loadProfileFromSession();
     _syncControllers();
+    _refreshProfileFromBackend();
 
     nameC.addListener(_handleNameChanged);
     emailC.addListener(_handleEmailChanged);
     phoneC.addListener(_handlePhoneChanged);
     passwordC.addListener(_handlePasswordChanged);
+  }
+
+  Future<void> _refreshProfileFromBackend() async {
+    try {
+      final userData = await AuthService.getProfile();
+
+      // Ambil profile_photo dari response
+      String? profilePhoto = userData['profile_photo'] as String?;
+
+      // Buat URL sendiri jika tidak ada profile_photo_url
+      String? photoUrl;
+      if (profilePhoto != null && profilePhoto.isNotEmpty) {
+        photoUrl = '${AuthService.baseUrl}/storage/$profilePhoto';
+      }
+
+      setState(() {
+        savedName = userData['name'] ?? savedName;
+        savedEmail = userData['email'] ?? savedEmail;
+        savedPhone = userData['phone'] ?? savedPhone;
+
+        if (photoUrl != null && photoUrl.isNotEmpty) {
+          savedAvatarPath = photoUrl;
+          hasCustomAvatar = true;
+        }
+        // JANGAN set hasCustomAvatar = false jika tidak ada foto
+
+        _syncControllers();
+      });
+    } catch (e) {
+      print('Error refreshing profile: $e');
+    }
   }
 
   void _loadProfileFromSession() {
@@ -422,7 +454,6 @@ class _ProfilePageState extends State<ProfilePage> {
         builder: (context) => CameraScreen(
           onImageCaptured: (file) async {
             try {
-              // Upload foto ke backend
               final updatedUser = await AuthService.updateProfilePhoto(
                 file.path,
               );
@@ -433,25 +464,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 savedAvatarPath = photoUrl ?? file.path;
                 hasCustomAvatar = true;
               });
-
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Profile photo updated successfully'),
-                    backgroundColor: Color(0xFF39C777),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              }
+              // Force rebuild
+              setState(() {});
             } catch (e) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to update photo: ${e.toString()}'),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              }
+              print('Error: $e');
             }
           },
         ),

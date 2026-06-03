@@ -31,7 +31,8 @@ class AuthException implements Exception {
 class AuthService {
   AuthService._();
 
-  static const String baseUrl = 'http://10.32.248.51:8000/api';
+  static const String baseUrl =
+      'https://zombie-imprint-safeness.ngrok-free.dev/api';
   static AuthSession? currentSession;
 
   static Map<String, String> get jsonHeaders => const {
@@ -118,15 +119,8 @@ class AuthService {
       throw AuthException(_messageFromPayload(payload, response.statusCode));
     }
 
-    if (payload['status'] != true) {
-      throw AuthException(
-        payload['message']?.toString() ?? 'Failed to get profile',
-      );
-    }
-
     final userData = payload['data'] as Map<String, dynamic>;
 
-    // Update session with latest user data
     currentSession = AuthSession(
       tokenType: session.tokenType,
       accessToken: session.accessToken,
