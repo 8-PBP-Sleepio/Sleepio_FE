@@ -361,9 +361,7 @@ class AuthService {
   }
 
   static void _updateCurrentUser(Map<String, dynamic> user) {
-    currentSession?.user
-      ?..clear()
-      ..addAll(user);
+    currentSession?.user.addAll(user);
   }
 
   static Map<String, dynamic> _decodeResponse(http.Response response) {
@@ -427,6 +425,18 @@ class AuthService {
     if (normalized.contains('email belum terdaftar') ||
         normalized.contains('email tidak terdaftar')) {
       return 'Email is not registered.';
+    }
+
+    if ((normalized.contains('email') &&
+            normalized.contains('already') &&
+            (normalized.contains('registered') ||
+                normalized.contains('taken') ||
+                normalized.contains('exists'))) ||
+        normalized.contains('email sudah terdaftar') ||
+        normalized.contains('email telah terdaftar') ||
+        normalized.contains('email sudah digunakan') ||
+        normalized.contains('email telah digunakan')) {
+      return 'Email is already registered.';
     }
 
     if (normalized.contains('email atau password') &&
