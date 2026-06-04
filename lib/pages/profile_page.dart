@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
+import '../services/profile_photo_cache_service.dart';
 import 'auth_start_page.dart';
 import 'camera_screen.dart';
 
@@ -36,6 +38,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String savedEmail = 'jane123@gmail.com';
   String savedPhone = '';
   String? savedAvatarPath;
+  String? _localAvatarPath;
 
   String? nameError;
   String? emailError;
@@ -51,6 +54,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _loadProfileFromSession();
     _syncControllers();
+    unawaited(_loadCachedAvatar());
     unawaited(_refreshProfileFromServer());
 
     nameC.addListener(_handleNameChanged);
@@ -64,6 +68,19 @@ class _ProfilePageState extends State<ProfilePage> {
     if (user == null) return;
 
     _applyProfileData(user);
+  }
+
+  Future<void> _loadCachedAvatar() async {
+    final cachedPath = await ProfilePhotoCacheService.loadForUser(
+      AuthService.currentSession?.user,
+    );
+    if (!mounted || cachedPath == null) return;
+
+    setState(() {
+      _localAvatarPath = cachedPath;
+      savedAvatarPath = cachedPath;
+      hasCustomAvatar = true;
+    });
   }
 
   Future<void> _refreshProfileFromServer() async {
@@ -88,6 +105,12 @@ class _ProfilePageState extends State<ProfilePage> {
       'phone_number',
       'no_hp',
     ], savedPhone);
+
+    if (_localAvatarPath != null) {
+      savedAvatarPath = _localAvatarPath;
+      hasCustomAvatar = true;
+      return;
+    }
 
     if (user.containsKey('profile_photo_url') ||
         user.containsKey('profile_photo')) {
@@ -630,15 +653,53 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final pickedFile = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
+        imageQuality: 100,
       );
 
-      if (pickedFile != null && mounted) {
-        await _uploadProfilePhoto(pickedFile.path);
-      }
+      if (pickedFile == null || !mounted) return;
+
+      final croppedFile = await ImageCropper().cropImage(
+        sourcePath: pickedFile.path,
+        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+        maxWidth: 1024,
+        maxHeight: 1024,
+        compressFormat: ImageCompressFormat.jpg,
+        compressQuality: 85,
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Adjust Profile Photo',
+            toolbarColor: buttonBlue,
+            statusBarLight: false,
+            toolbarWidgetColor: Colors.white,
+            activeControlsWidgetColor: buttonBlue,
+            backgroundColor: Colors.black,
+            dimmedLayerColor: Colors.black87,
+            cropFrameColor: Colors.white,
+            cropGridColor: Colors.white70,
+            showCropGrid: true,
+            lockAspectRatio: true,
+            hideBottomControls: false,
+            initAspectRatio: CropAspectRatioPreset.square,
+            aspectRatioPresets: const [CropAspectRatioPreset.square],
+          ),
+          IOSUiSettings(
+            title: 'Adjust Profile Photo',
+            doneButtonTitle: 'Done',
+            cancelButtonTitle: 'Cancel',
+            aspectRatioLockEnabled: true,
+            resetAspectRatioEnabled: false,
+            aspectRatioPickerButtonHidden: true,
+            aspectRatioPresets: const [CropAspectRatioPreset.square],
+          ),
+          WebUiSettings(context: context),
+        ],
+      );
+
+      if (croppedFile == null || !mounted) return;
+      await _uploadProfilePhoto(croppedFile.path);
     } catch (_) {
       if (!mounted) return;
-      _showPhotoError('Unable to open the photo library.');
+      _showPhotoError('Unable to prepare the selected photo.');
     }
   }
 
@@ -646,15 +707,23 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
 
     setState(() {
+      _localAvatarPath = imagePath;
       savedAvatarPath = imagePath;
       hasCustomAvatar = true;
     });
 
     try {
       final updatedUser = await AuthService.updateProfilePhoto(imagePath);
+      final cachedPath = await ProfilePhotoCacheService.saveForUser(
+        AuthService.currentSession?.user,
+        imagePath,
+      );
       if (!mounted) return;
 
       setState(() {
+        if (cachedPath != null) {
+          _localAvatarPath = cachedPath;
+        }
         _applyProfileData(updatedUser);
       });
 
@@ -1023,34 +1092,9 @@ class ProfileAvatar extends StatelessWidget {
       alignment: Alignment.center,
       children: [
         if (hasCustomAvatar && avatarPath != null && avatarPath!.isNotEmpty)
-          CircleAvatar(
-            radius: size / 2,
-            backgroundImage: avatarPath!.startsWith('http')
-                ? NetworkImage(avatarPath!)
-                : FileImage(File(avatarPath!)) as ImageProvider,
-          )
+          _buildAvatarImage()
         else if (hasCustomAvatar)
-          Container(
-            width: size,
-            height: size,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF99D7FF), Color(0xFF315DBB)],
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              initials,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: size * .28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          )
+          _buildInitialsAvatar()
         else
           Container(
             width: size,
@@ -1114,6 +1158,51 @@ class ProfileAvatar extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildAvatarImage() {
+    final path = avatarPath!;
+    final image = path.startsWith('http')
+        ? Image.network(
+            path,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildInitialsAvatar(),
+          )
+        : Image.file(
+            File(path),
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildInitialsAvatar(),
+          );
+
+    return ClipOval(
+      child: SizedBox(width: size, height: size, child: image),
+    );
+  }
+
+  Widget _buildInitialsAvatar() {
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF99D7FF), Color(0xFF315DBB)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initials,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * .28,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
     );
   }
 }
