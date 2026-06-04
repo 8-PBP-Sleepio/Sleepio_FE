@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
 import 'auth_start_page.dart';
+import 'camera_screen.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.onBack});
@@ -32,6 +35,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String savedName = 'Jane';
   String savedEmail = 'jane123@gmail.com';
   String savedPhone = '';
+  String? savedAvatarPath;
 
   String? nameError;
   String? emailError;
@@ -84,6 +88,12 @@ class _ProfilePageState extends State<ProfilePage> {
       'phone_number',
       'no_hp',
     ], savedPhone);
+
+    if (user.containsKey('profile_photo_url') ||
+        user.containsKey('profile_photo')) {
+      savedAvatarPath = _readAvatarPath(user);
+      hasCustomAvatar = savedAvatarPath != null;
+    }
   }
 
   String _readUserValue(
@@ -97,6 +107,33 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     return fallback;
+  }
+
+  String? _readAvatarPath(Map<String, dynamic> user) {
+    final photoUrl = user['profile_photo_url']?.toString().trim();
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      final uri = Uri.tryParse(photoUrl);
+      if (uri != null && uri.hasScheme) {
+        if (uri.host == 'localhost' || uri.host == '127.0.0.1') {
+          return Uri.parse(AuthService.baseUrl)
+              .replace(path: uri.path, query: uri.query, fragment: uri.fragment)
+              .toString();
+        }
+        return photoUrl;
+      }
+
+      return Uri.parse(
+        AuthService.baseUrl,
+      ).resolve('/${photoUrl.replaceFirst(RegExp(r'^/+'), '')}').toString();
+    }
+
+    final profilePhoto = user['profile_photo']?.toString().trim();
+    if (profilePhoto == null || profilePhoto.isEmpty) return null;
+
+    final cleanPath = profilePhoto.replaceFirst(RegExp(r'^/+'), '');
+    return Uri.parse(
+      AuthService.baseUrl,
+    ).resolve('/storage/$cleanPath').toString();
   }
 
   void _syncControllers() {
@@ -493,11 +530,170 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  void _changePhoto() {
+  void _showImagePickerDialog() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      backgroundColor: Colors.white,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Profile Picture',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: textBlue,
+                ),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: buttonBlue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt,
+                    color: buttonBlue,
+                    size: 24,
+                  ),
+                ),
+                title: const Text(
+                  'Camera',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openCamera();
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: buttonBlue.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library,
+                    color: buttonBlue,
+                    size: 24,
+                  ),
+                ),
+                title: const Text(
+                  'Gallery',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _pickImageFromGallery();
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openCamera() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CameraScreen(
+          onImageCaptured: (file) {
+            unawaited(_uploadProfilePhoto(file.path));
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickImageFromGallery() async {
+    try {
+      final pickedFile = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+
+      if (pickedFile != null && mounted) {
+        await _uploadProfilePhoto(pickedFile.path);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showPhotoError('Unable to open the photo library.');
+    }
+  }
+
+  Future<void> _uploadProfilePhoto(String imagePath) async {
+    if (!mounted) return;
+
     setState(() {
+      savedAvatarPath = imagePath;
       hasCustomAvatar = true;
     });
+
+    try {
+      final updatedUser = await AuthService.updateProfilePhoto(imagePath);
+      if (!mounted) return;
+
+      setState(() {
+        _applyProfileData(updatedUser);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Profile photo updated',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: const Color(0xFF39C777),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(18),
+          duration: const Duration(seconds: 2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      _showPhotoError(error.message);
+    }
   }
+
+  void _showPhotoError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: errorRed,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(18),
+        duration: const Duration(seconds: 3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
+  void _changePhoto() => _showImagePickerDialog();
 
   String _initials(String name) {
     final parts = name
@@ -581,6 +777,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     size: 112,
                     initials: _initials(savedName),
                     hasCustomAvatar: hasCustomAvatar,
+                    avatarPath: savedAvatarPath,
                   ),
                   const SizedBox(height: 17),
                   Text(
@@ -680,6 +877,7 @@ class _ProfilePageState extends State<ProfilePage> {
             size: 98,
             initials: _initials(nameC.text),
             hasCustomAvatar: hasCustomAvatar,
+            avatarPath: savedAvatarPath,
             showCameraBadge: true,
           ),
           const SizedBox(height: 10),
@@ -810,19 +1008,28 @@ class ProfileAvatar extends StatelessWidget {
     required this.initials,
     this.hasCustomAvatar = false,
     this.showCameraBadge = false,
+    this.avatarPath,
   });
 
   final double size;
   final String initials;
   final bool hasCustomAvatar;
   final bool showCameraBadge;
+  final String? avatarPath;
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       alignment: Alignment.center,
       children: [
-        if (hasCustomAvatar)
+        if (hasCustomAvatar && avatarPath != null && avatarPath!.isNotEmpty)
+          CircleAvatar(
+            radius: size / 2,
+            backgroundImage: avatarPath!.startsWith('http')
+                ? NetworkImage(avatarPath!)
+                : FileImage(File(avatarPath!)) as ImageProvider,
+          )
+        else if (hasCustomAvatar)
           Container(
             width: size,
             height: size,
@@ -882,24 +1089,28 @@ class ProfileAvatar extends StatelessWidget {
             ),
           ),
         if (showCameraBadge)
-          Container(
-            width: size * .32,
-            height: size * .32,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .12),
-                  offset: const Offset(0, 2),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.camera_alt_outlined,
-              color: Color(0xFF2E3748),
-              size: 15,
+          Positioned(
+            bottom: 0,
+            right: 0,
+            child: Container(
+              width: size * .32,
+              height: size * .32,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .12),
+                    offset: const Offset(0, 2),
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.camera_alt_outlined,
+                color: Color(0xFF2E3748),
+                size: 15,
+              ),
             ),
           ),
       ],
