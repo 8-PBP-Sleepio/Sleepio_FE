@@ -28,6 +28,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   bool obscurePassword = true;
   bool registerLoading = false;
+  bool showLoginSuggestion = false;
 
   @override
   void initState() {
@@ -64,6 +65,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     setState(() {
       if (registerError != null) registerError = null;
+      if (showLoginSuggestion) showLoginSuggestion = false;
 
       if (emailError != null) {
         emailError = email.isEmpty
@@ -121,6 +123,28 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  void _goToLoginForExistingAccount() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoginPage(initialEmail: emailC.text.trim()),
+      ),
+    );
+  }
+
+  bool _isRegisteredEmailError(AuthException error) {
+    final message = error.message.toLowerCase();
+
+    return message.contains('email is already registered') ||
+        message.contains('email already registered') ||
+        message.contains('email has already been taken') ||
+        message.contains('email already exists') ||
+        message.contains('email sudah terdaftar') ||
+        message.contains('email telah terdaftar') ||
+        message.contains('email sudah digunakan') ||
+        message.contains('email telah digunakan');
+  }
+
   Future<void> register() async {
     if (registerLoading) return;
 
@@ -131,6 +155,7 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() {
       registerLoading = true;
       registerError = null;
+      showLoginSuggestion = false;
     });
 
     try {
@@ -146,9 +171,17 @@ class _RegisterPageState extends State<RegisterPage> {
     } on AuthException catch (error) {
       if (!mounted) return;
 
-      setState(() {
-        registerError = error.message;
-      });
+      if (_isRegisteredEmailError(error)) {
+        setState(() {
+          emailError = 'Email is already registered';
+          registerError = null;
+          showLoginSuggestion = true;
+        });
+      } else {
+        setState(() {
+          registerError = error.message;
+        });
+      }
     } catch (_) {
       if (!mounted) return;
 
@@ -229,6 +262,32 @@ class _RegisterPageState extends State<RegisterPage> {
                 if (emailError != null) ...[
                   const SizedBox(height: 8),
                   ErrorMessageBox(message: emailError!),
+                ],
+                if (showLoginSuggestion) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 40,
+                    child: OutlinedButton.icon(
+                      onPressed: _goToLoginForExistingAccount,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      icon: const Icon(Icons.login_rounded, size: 17),
+                      label: const Text(
+                        'GO TO LOGIN',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: .3,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 14),
                 CustomInputField(
