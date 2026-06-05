@@ -6,6 +6,8 @@ import '../client/api_config.dart';
 import '../models/hotel_model.dart';
 import '../models/room_model.dart';
 import '../models/facility_model.dart';
+import 'all_facilities_page.dart';
+import 'reviews_page.dart';
 
 class HotelDetailPage extends StatefulWidget {
   const HotelDetailPage({super.key, required this.hotelId});
@@ -307,7 +309,12 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const Text('Common Facilities',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
               GestureDetector(
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AllFacilitiesPage(facilities: _facilities),
+                  ),
+                ),
                 child: const Text('See All',
                   style: TextStyle(fontSize: 12, color: primaryBlue, fontWeight: FontWeight.w600)),
               ),
@@ -456,7 +463,15 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const Text('Reviews',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
               GestureDetector(
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ReviewsPage(
+                      hotelId: widget.hotelId,
+                      hotelName: _hotel?.name ?? '',
+                    ),
+                  ),
+                ),
                 child: const Text('See All',
                   style: TextStyle(fontSize: 12, color: primaryBlue, fontWeight: FontWeight.w600)),
               ),
