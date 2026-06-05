@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/auth_service.dart';
 import 'auth_start_page.dart';
@@ -28,6 +30,8 @@ class _ProfilePageState extends State<ProfilePage> {
   final emailC = TextEditingController();
   final phoneC = TextEditingController();
   final passwordC = TextEditingController(text: '********');
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<File> selectedPostPhotos = <File>[];
 
   String savedName = 'Jane';
   String savedEmail = 'jane123@gmail.com';
@@ -499,6 +503,135 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Future<void> _takePostPhoto() async {
+    final pickedFile = await _imagePicker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 85,
+    );
+
+    if (pickedFile == null || !mounted) return;
+
+    _addPostPhotos([File(pickedFile.path)]);
+  }
+
+  Future<void> _pickPostPhotosFromGallery() async {
+    final pickedFiles = await _imagePicker.pickMultiImage(imageQuality: 85);
+
+    if (pickedFiles.isEmpty || !mounted) return;
+
+    _addPostPhotos(pickedFiles.map((file) => File(file.path)));
+  }
+
+  void _addPostPhotos(Iterable<File> photos) {
+    final existingPaths = selectedPostPhotos.map((file) => file.path).toSet();
+    final newPhotos = photos
+        .where((photo) => existingPaths.add(photo.path))
+        .toList();
+
+    if (newPhotos.isEmpty) return;
+
+    setState(() {
+      selectedPostPhotos.addAll(newPhotos);
+    });
+  }
+
+  void _removePostPhoto(int index) {
+    setState(() {
+      selectedPostPhotos.removeAt(index);
+    });
+  }
+
+  void _showPostPhotoSourceSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (sheetContext) {
+        final media = MediaQuery.of(sheetContext);
+        final preferredHeight = (media.size.height * 0.38)
+            .clamp(230.0, 300.0)
+            .toDouble();
+        final maxHeight = media.size.height - media.padding.top - 24;
+        final sheetHeight = preferredHeight > maxHeight
+            ? maxHeight
+            : preferredHeight;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: SizedBox(
+            width: double.infinity,
+            height: sheetHeight,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF6F6F7),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD4D4D6),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 17),
+                    _PhotoActionButton(
+                      icon: Icons.photo_camera_outlined,
+                      label: 'Take Photo',
+                      height: 28,
+                      iconSize: 11,
+                      fontSize: 9,
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _takePostPhoto();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _PhotoActionButton(
+                      icon: Icons.photo_library_outlined,
+                      label: 'Add Photos From Gallery',
+                      height: 28,
+                      iconSize: 11,
+                      fontSize: 9,
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _pickPostPhotosFromGallery();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _postSelectedPhotos() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${selectedPostPhotos.length} photo${selectedPostPhotos.length == 1 ? '' : 's'} selected',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: const Color(0xFF39C777),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(18),
+        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
   String _initials(String name) {
     final parts = name
         .trim()
@@ -625,6 +758,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  _buildPhotoComposer(),
                   const Spacer(),
                   SizedBox(
                     width: double.infinity,
@@ -664,6 +799,81 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPhotoComposer() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selectedPostPhotos.isEmpty) ...[
+          _PhotoActionButton(
+            icon: Icons.photo_camera_outlined,
+            label: 'Take Photo',
+            onPressed: _takePostPhoto,
+          ),
+          const SizedBox(height: 9),
+          _PhotoActionButton(
+            icon: Icons.photo_library_outlined,
+            label: 'Add Photos From Gallery',
+            onPressed: _pickPostPhotosFromGallery,
+          ),
+        ] else ...[
+          const Text(
+            'PHOTOS',
+            style: TextStyle(
+              color: textBlue,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 74,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: selectedPostPhotos.length + 1,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                if (index == selectedPostPhotos.length) {
+                  return _AddMorePhotoTile(onTap: _showPostPhotoSourceSheet);
+                }
+
+                return _SelectedPhotoTile(
+                  image: selectedPostPhotos[index],
+                  onRemove: () => _removePostPhoto(index),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 43,
+            child: ElevatedButton(
+              onPressed: _postSelectedPhotos,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: buttonBlue,
+                foregroundColor: Colors.white,
+                elevation: 3,
+                shadowColor: Colors.black26,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(7),
+                ),
+              ),
+              child: const Text(
+                'Post',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: .2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -800,6 +1010,184 @@ class _ProfileTopBar extends StatelessWidget {
         centerMiddle: true,
       ),
     );
+  }
+}
+
+class _PhotoActionButton extends StatelessWidget {
+  const _PhotoActionButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.height = 36,
+    this.iconSize = 14,
+    this.fontSize = 11,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final double height;
+  final double iconSize;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: iconSize),
+        label: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800),
+        ),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _ProfilePageState.buttonBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: Size.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectedPhotoTile extends StatelessWidget {
+  const _SelectedPhotoTile({required this.image, required this.onRemove});
+
+  final File image;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 74,
+      height: 74,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: 4,
+            right: 4,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.file(image, fit: BoxFit.cover),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: InkWell(
+              onTap: onRemove,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.14),
+                      offset: const Offset(0, 1),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.close, size: 12, color: Colors.black87),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddMorePhotoTile extends StatelessWidget {
+  const _AddMorePhotoTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 74,
+      height: 74,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(7),
+        child: CustomPaint(
+          painter: _DashedBorderPainter(
+            color: const Color(0xFFBBC5D2),
+            radius: 7,
+          ),
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_a_photo_outlined,
+                  color: Color(0xFF6E7888),
+                  size: 18,
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'ADD MORE',
+                  style: TextStyle(
+                    color: Color(0xFF6E7888),
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+      );
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      const dashWidth = 4.5;
+      const dashGap = 3.5;
+
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dashWidth),
+          paint,
+        );
+        distance += dashWidth + dashGap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }
 
