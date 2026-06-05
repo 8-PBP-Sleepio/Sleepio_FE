@@ -1,0 +1,26 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Sleepio Android",
+      "request": "launch",
+      "type": "dart",
+      "toolArgs": [
+        "--dart-define=GOOGLE_CLIENT_ID=682141103394-v1qdg3ij11se6ch029hvkimptd7ni74l.apps.googleusercontent.com",
+        "--dart-define=API_BASE_URL=http://10.33.249.115:8000/api"
+      ]
+    },
+    {
+      "name": "Sleepio Chrome",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome",
+      "toolArgs": [
+        "--web-hostname=localhost",
+        "--web-port=7357",
+        "--dart-define=GOOGLE_CLIENT_ID=682141103394-v1qdg3ij11se6ch029hvkimptd7ni74l.apps.googleusercontent.com",
+        "--dart-define=API_BASE_URL=http://localhost:8000/api"
+      ]
+    }
+  ]
+}
