@@ -33,6 +33,22 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
   bool _isLocating = false;
   String? _locationError;
 
+  void _showLocationMessage(String message, {SnackBarAction? action}) {
+    setState(() {
+      _locationError = message;
+    });
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          action: action,
+        ),
+      );
+  }
+
   LatLng? get _hotelPoint {
     if (widget.latitude == null || widget.longitude == null) return null;
     return LatLng(widget.latitude!, widget.longitude!);
@@ -60,9 +76,13 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
         if (!mounted) return;
-        setState(() {
-          _locationError = 'Enable device location to use this control.';
-        });
+        _showLocationMessage(
+          'Turn on device location to use this button.',
+          action: SnackBarAction(
+            label: 'Settings',
+            onPressed: () => Geolocator.openLocationSettings(),
+          ),
+        );
         return;
       }
 
@@ -73,17 +93,19 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
 
       if (permission == LocationPermission.denied) {
         if (!mounted) return;
-        setState(() {
-          _locationError = 'Location permission is required.';
-        });
+        _showLocationMessage('Location permission is required.');
         return;
       }
 
       if (permission == LocationPermission.deniedForever) {
         if (!mounted) return;
-        setState(() {
-          _locationError = 'Location permission is permanently denied.';
-        });
+        _showLocationMessage(
+          'Location permission is permanently denied.',
+          action: SnackBarAction(
+            label: 'Settings',
+            onPressed: () => Geolocator.openAppSettings(),
+          ),
+        );
         return;
       }
 
@@ -95,13 +117,12 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
       if (!mounted) return;
       setState(() {
         _currentLocation = current;
+        _locationError = null;
       });
       _mapController.move(current, 15);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _locationError = 'Unable to fetch current location.';
-      });
+      _showLocationMessage('Unable to fetch current location.');
     } finally {
       if (mounted) {
         setState(() {
@@ -211,6 +232,36 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
     );
   }
 
+  Widget _buildLocationErrorBanner() {
+    final message = _locationError;
+    if (message == null) return const SizedBox.shrink();
+
+    return Material(
+      color: const Color(0xFFFFE8E8),
+      elevation: 2,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline, color: Color(0xFFD43C3C), size: 17),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Color(0xFFD43C3C),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildZoomControls() {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -283,7 +334,8 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
                         width: 58,
                         height: 58,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _hotelPlaceholder(),
+                        errorBuilder: (context, error, stackTrace) =>
+                            _hotelPlaceholder(),
                       )
                     : _hotelPlaceholder(),
               ),
@@ -356,6 +408,13 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
             left: 16,
             right: 16,
             child: _buildTopControls(),
+          ),
+
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 66,
+            left: 16,
+            right: 16,
+            child: _buildLocationErrorBanner(),
           ),
 
           Positioned(right: 16, bottom: 180, child: _buildZoomControls()),
