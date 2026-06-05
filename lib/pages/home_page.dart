@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'hotel_detail_page.dart';
 import 'profile_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -108,15 +109,30 @@ class _HomeTabContent extends StatelessWidget {
           colors: [_HomePageState.darkBlueTop, _HomePageState.darkBlueBottom],
         ),
       ),
-      child: const SafeArea(
+      child: SafeArea(
         child: Center(
-          child: Text(
-            'Home Page',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'Home Page',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 30),
+              ElevatedButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const HotelDetailPage(hotelId: 1),
+                  ),
+                ),
+                child: const Text('Test Profile Hotel'),
+              ),
+            ],
           ),
         ),
       ),
