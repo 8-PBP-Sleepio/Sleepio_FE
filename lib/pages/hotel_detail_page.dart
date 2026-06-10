@@ -4,11 +4,13 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../client/api_config.dart';
 import '../models/hotel_model.dart';
-import '../models/room_model.dart';
 import '../models/facility_model.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'all_facilities_page.dart';
+import 'booking/room_detail_page.dart';
 import 'full_screen_map_page.dart';
+import 'reviews_page.dart';
 
 class HotelDetailPage extends StatefulWidget {
   const HotelDetailPage({super.key, required this.hotelId});
@@ -25,10 +27,10 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   static const Color starColor = Color(0xFFFFC107);
 
   HotelModel? _hotel;
-  List<RoomModel> _rooms = [];
   List<FacilityModel> _facilities = [];
   List<Map<String, dynamic>> _reviews = [];
   List<HotelModel> _recommendedHotels = [];
+  List<Map<String, dynamic>> _rawRooms = [];
   bool _isLoading = true;
   String? _error;
   bool _isDescriptionExpanded = false;
@@ -111,8 +113,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             (e) => e['image_url'] as String,
           )),
         ];
-        _rooms = ((hotelData['rooms'] as List<dynamic>? ?? []))
-            .map((e) => RoomModel.fromJson(e as Map<String, dynamic>))
+        _rawRooms = ((hotelData['rooms'] as List<dynamic>? ?? []))
+            .map((e) => e as Map<String, dynamic>)
             .toList();
         _reviews = ((data['recent_reviews'] as List<dynamic>? ?? []))
             .map((e) => e as Map<String, dynamic>)
@@ -159,6 +161,15 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     return '$rating';
   }
 
+  String _formatPrice(dynamic price) {
+    final amount = double.tryParse(price.toString()) ?? 0;
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -201,13 +212,13 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const SizedBox(height: 8),
               _buildDescription(),
               const SizedBox(height: 8),
+              _buildAvailableRooms(),
+              const SizedBox(height: 8),
               _buildLocation(),
               const SizedBox(height: 8),
               _buildReviews(),
               const SizedBox(height: 8),
               _buildRecommendation(),
-              const SizedBox(height: 16),
-              _buildSeeDetailButton(),
               const SizedBox(height: 16),
             ],
           ),
@@ -226,7 +237,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
         child: Container(
           margin: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             shape: BoxShape.circle,
           ),
           child: const Icon(Icons.arrow_back, color: textDark, size: 20),
@@ -245,7 +256,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
         Container(
           margin: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             shape: BoxShape.circle,
           ),
           child: const Icon(Icons.more_vert, color: textDark, size: 20),
@@ -262,7 +273,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 return Image.network(
                   url,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     color: Colors.grey[300],
                     child: const Icon(
                       Icons.hotel,
@@ -289,7 +300,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                       decoration: BoxDecoration(
                         color: _currentImageIndex == i
                             ? Colors.white
-                            : Colors.white.withOpacity(0.5),
+                            : Colors.white.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -383,7 +394,12 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 ),
               ),
               GestureDetector(
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => AllFacilitiesPage(facilities: _facilities),
+                  ),
+                ),
                 child: const Text(
                   'See All',
                   style: TextStyle(
@@ -485,6 +501,204 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     );
   }
 
+  Widget _buildAvailableRooms() {
+    if (_rawRooms.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Available Rooms',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ..._rawRooms.map((room) {
+            final images = room['room_images'] as List<dynamic>? ?? [];
+            final thumbnail = images.isNotEmpty
+                ? images.first['image_url'] as String
+                : '';
+            final title = room['title'] ?? room['room_number'] ?? 'Room';
+            final price = room['price_per_night'] ?? 0;
+            final capacity = room['capacity'] ?? 0;
+            final avgRating =
+                double.tryParse(room['average_rating']?.toString() ?? '0') ??
+                0.0;
+            final facilities = room['facilities'] as List<dynamic>? ?? [];
+
+            return GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoomDetailPage(roomData: room),
+                ),
+              ),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey[200]!),
+                  color: Colors.white,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        topRight: Radius.circular(12),
+                      ),
+                      child: thumbnail.isNotEmpty
+                          ? Image.network(
+                              thumbnail,
+                              width: double.infinity,
+                              height: 160,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                height: 160,
+                                color: Colors.grey[200],
+                                child: const Icon(
+                                  Icons.hotel,
+                                  color: Colors.grey,
+                                  size: 48,
+                                ),
+                              ),
+                            )
+                          : Container(
+                              height: 160,
+                              color: Colors.grey[200],
+                              child: const Icon(
+                                Icons.hotel,
+                                color: Colors.grey,
+                                size: 48,
+                              ),
+                            ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  title,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: textDark,
+                                  ),
+                                ),
+                              ),
+                              if (avgRating > 0)
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.star,
+                                      color: starColor,
+                                      size: 13,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      avgRating.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: textGrey,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          if (facilities.isNotEmpty)
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: facilities.take(4).map((f) {
+                                final fMap = f as Map<String, dynamic>;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F5F5),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _facilityIcon(fMap['icon'] ?? ''),
+                                        size: 11,
+                                        color: textDark,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        fMap['name'] ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: textDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.people_outline,
+                                    size: 13,
+                                    color: textGrey,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Max. $capacity guests',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: textGrey,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                _formatPrice(price),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLocation() {
     return Container(
       color: Colors.white,
@@ -518,8 +732,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           ),
           const SizedBox(height: 12),
           GestureDetector(
-            onTap:
-                _openFullScreenMap, // Tambahkan ini agar preview map juga bisa diklik
+            onTap: _openFullScreenMap,
             child: Container(
               height: 160,
               decoration: BoxDecoration(
@@ -611,7 +824,15 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 ),
               ),
               GestureDetector(
-                onTap: () {},
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ReviewsPage(
+                      hotelId: widget.hotelId,
+                      hotelName: _hotel?.name ?? '',
+                    ),
+                  ),
+                ),
                 child: const Text(
                   'See All',
                   style: TextStyle(
@@ -651,10 +872,10 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           CircleAvatar(
             radius: 20,
             backgroundColor: Colors.grey[200],
-            backgroundImage: profilePhoto != null
+            backgroundImage: profilePhoto != null && profilePhoto.isNotEmpty
                 ? NetworkImage(profilePhoto)
                 : null,
-            child: profilePhoto == null
+            child: profilePhoto == null || profilePhoto.isEmpty
                 ? Text(
                     name.substring(0, 1).toUpperCase(),
                     style: const TextStyle(
@@ -775,7 +996,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                                 width: 90,
                                 height: 110,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(
+                                errorBuilder: (_, _, _) => Container(
                                   width: 90,
                                   height: 110,
                                   color: Colors.grey[200],
@@ -864,34 +1085,6 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSeeDetailButton() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: ElevatedButton(
-          onPressed: () {},
-          style: ElevatedButton.styleFrom(
-            backgroundColor: primaryBlue,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            elevation: 0,
-          ),
-          child: const Text(
-            'See Detail',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
       ),
     );
   }
