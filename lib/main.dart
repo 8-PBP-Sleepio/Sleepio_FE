@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'pages/splash_page.dart';
+import 'pages/add_review_page.dart';
+import 'models/hotel_model.dart';
 import 'theme/app_colors.dart';
 
 void main() {
@@ -15,7 +16,6 @@ class SleepioApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Sleepio',
-
       theme: ThemeData(
         fontFamily: 'Poppins',
         scaffoldBackgroundColor: Colors.white,
@@ -25,7 +25,6 @@ class SleepioApp extends StatelessWidget {
           secondary: AppColors.secondary,
         ),
       ),
-
       builder: (context, child) {
         return MediaQuery(
           data: MediaQuery.of(
@@ -34,8 +33,18 @@ class SleepioApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-
-      home: const SplashPage(),
+      home: AddReviewPage(
+        hotel: HotelModel(
+          id: 1,
+          name: "Grand Hotel Jakarta",
+          description: "Luxury hotel in the heart of Jakarta",
+          address: "Jl. Sudirman No. 123",
+          city: "Central Jakarta",
+          thumbnail:
+              "https://images.unsplash.com/photo-1445019980597-93fa8acb246c?w=500",
+          averageRating: 4.8,
+        ),
+      ),
     );
   }
 }
