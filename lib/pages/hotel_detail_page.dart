@@ -8,6 +8,7 @@ import '../models/room_model.dart';
 import '../models/facility_model.dart';
 import 'all_facilities_page.dart';
 import 'reviews_page.dart';
+import 'booking/room_detail_page.dart';
 
 class HotelDetailPage extends StatefulWidget {
   const HotelDetailPage({super.key, required this.hotelId});
@@ -28,6 +29,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   List<FacilityModel> _facilities = [];
   List<Map<String, dynamic>> _reviews = [];
   List<HotelModel> _recommendedHotels = [];
+  List<Map<String, dynamic>> _rawRooms = [];
   bool _isLoading = true;
   String? _error;
   bool _isDescriptionExpanded = false;
@@ -66,8 +68,11 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           ...((hotelData['hotel_images'] as List<dynamic>? ?? [])
               .map((e) => e['image_url'] as String)),
         ];
-        _rooms = ((hotelData['rooms'] as List<dynamic>? ?? []))
-            .map((e) => RoomModel.fromJson(e as Map<String, dynamic>))
+        _rawRooms = ((hotelData['rooms'] as List<dynamic>? ?? []))
+            .map((e) => e as Map<String, dynamic>)
+            .toList();
+        _rooms = _rawRooms
+            .map((e) => RoomModel.fromJson(e))
             .toList();
         _reviews = ((data['recent_reviews'] as List<dynamic>? ?? []))
             .map((e) => e as Map<String, dynamic>)
@@ -114,6 +119,11 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     return '$rating';
   }
 
+  String _formatPrice(dynamic price) {
+    final amount = double.tryParse(price.toString()) ?? 0;
+    return NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0).format(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -154,13 +164,13 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const SizedBox(height: 8),
               _buildDescription(),
               const SizedBox(height: 8),
+              _buildAvailableRooms(),
+              const SizedBox(height: 8),
               _buildLocation(),
               const SizedBox(height: 8),
               _buildReviews(),
               const SizedBox(height: 8),
               _buildRecommendation(),
-              const SizedBox(height: 16),
-              _buildSeeDetailButton(),
               const SizedBox(height: 16),
             ],
           ),
@@ -185,10 +195,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           child: const Icon(Icons.arrow_back, color: textDark, size: 20),
         ),
       ),
-      title: const Text(
-        'Detail',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
-      ),
+      title: const Text('Detail',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
       centerTitle: true,
       actions: [
         Container(
@@ -220,9 +228,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             ),
             if (_hotelImages.length > 1)
               Positioned(
-                bottom: 12,
-                left: 0,
-                right: 0,
+                bottom: 12, left: 0, right: 0,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(_hotelImages.length, (i) => Container(
@@ -255,27 +261,21 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             children: [
               const Icon(Icons.star, color: starColor, size: 14),
               const SizedBox(width: 4),
-              Text(
-                '${_hotel?.averageRating.toStringAsFixed(1)}/5.0 Rating',
-                style: const TextStyle(fontSize: 12, color: textGrey),
-              ),
+              Text('${_hotel?.averageRating.toStringAsFixed(1)}/5.0 Rating',
+                style: const TextStyle(fontSize: 12, color: textGrey)),
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            _hotel?.name ?? '',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: textDark),
-          ),
+          Text(_hotel?.name ?? '',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: textDark)),
           const SizedBox(height: 4),
           Row(
             children: [
               const Icon(Icons.location_on_outlined, size: 14, color: textGrey),
               const SizedBox(width: 4),
               Expanded(
-                child: Text(
-                  '${_hotel?.address}, ${_hotel?.city}',
-                  style: const TextStyle(fontSize: 12, color: textGrey),
-                ),
+                child: Text('${_hotel?.address}, ${_hotel?.city}',
+                  style: const TextStyle(fontSize: 12, color: textGrey)),
               ),
             ],
           ),
@@ -288,11 +288,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     final preferredOrder = ['AC', 'Restaurant', 'Swimming Pool', '24-Hour', 'Free WiFi'];
     final displayFacilities = preferredOrder
         .map((name) {
-          try {
-            return _facilities.firstWhere((f) => f.name == name);
-          } catch (_) {
-            return null;
-          }
+          try { return _facilities.firstWhere((f) => f.name == name); }
+          catch (_) { return null; }
         })
         .whereType<FacilityModel>()
         .toList();
@@ -309,12 +306,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const Text('Common Facilities',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
               GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AllFacilitiesPage(facilities: _facilities),
-                  ),
-                ),
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => AllFacilitiesPage(facilities: _facilities))),
                 child: const Text('See All',
                   style: TextStyle(fontSize: 12, color: primaryBlue, fontWeight: FontWeight.w600)),
               ),
@@ -329,8 +322,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 child: Column(
                   children: [
                     Container(
-                      width: 56,
-                      height: 56,
+                      width: 56, height: 56,
                       decoration: BoxDecoration(
                         color: const Color(0xFFF5F5F5),
                         borderRadius: BorderRadius.circular(12),
@@ -340,9 +332,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                     const SizedBox(height: 6),
                     Text(f.name,
                       style: const TextStyle(fontSize: 11, color: textDark),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               )).toList(),
@@ -382,6 +372,139 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     );
   }
 
+  Widget _buildAvailableRooms() {
+    if (_rawRooms.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Available Rooms',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
+          const SizedBox(height: 12),
+          ..._rawRooms.map((room) {
+            final images = room['room_images'] as List<dynamic>? ?? [];
+            final thumbnail = images.isNotEmpty ? images.first['image_url'] as String : '';
+            final title = room['title'] ?? room['room_number'] ?? 'Room';
+            final price = room['price_per_night'] ?? 0;
+            final capacity = room['capacity'] ?? 0;
+            final avgRating = double.tryParse(room['average_rating']?.toString() ?? '0') ?? 0.0;
+            final facilities = room['facilities'] as List<dynamic>? ?? [];
+
+            return GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => RoomDetailPage(roomData: room),
+                ),
+              ),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey[200]!),
+                  color: Colors.white,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        topRight: Radius.circular(12),
+                      ),
+                      child: thumbnail.isNotEmpty
+                          ? Image.network(
+                              thumbnail,
+                              width: double.infinity,
+                              height: 160,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                height: 160, color: Colors.grey[200],
+                                child: const Icon(Icons.hotel, color: Colors.grey, size: 48)),
+                            )
+                          : Container(
+                              height: 160, color: Colors.grey[200],
+                              child: const Icon(Icons.hotel, color: Colors.grey, size: 48)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(title,
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: textDark)),
+                              ),
+                              if (avgRating > 0) Row(
+                                children: [
+                                  const Icon(Icons.star, color: starColor, size: 13),
+                                  const SizedBox(width: 2),
+                                  Text(avgRating.toStringAsFixed(1),
+                                    style: const TextStyle(fontSize: 12, color: textGrey)),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          if (facilities.isNotEmpty)
+                            Wrap(
+                              spacing: 6, runSpacing: 4,
+                              children: facilities.take(4).map((f) {
+                                final fMap = f as Map<String, dynamic>;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F5F5),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(_facilityIcon(fMap['icon'] ?? ''), size: 11, color: textDark),
+                                      const SizedBox(width: 3),
+                                      Text(fMap['name'] ?? '',
+                                        style: const TextStyle(fontSize: 10, color: textDark)),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.people_outline, size: 13, color: textGrey),
+                                  const SizedBox(width: 4),
+                                  Text('Max. $capacity guests',
+                                    style: const TextStyle(fontSize: 11, color: textGrey)),
+                                ],
+                              ),
+                              Text(_formatPrice(price),
+                                style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w800, color: primaryBlue)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLocation() {
     return Container(
       color: Colors.white,
@@ -416,9 +539,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                   Container(color: const Color(0xFFD4E2F4)),
                   Icon(Icons.map_outlined, size: 48, color: Colors.grey[400]),
                   Positioned(
-                    bottom: 12,
-                    left: 12,
-                    right: 12,
+                    bottom: 12, left: 12, right: 12,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
@@ -433,9 +554,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                             child: Text(
                               '${_hotel?.address ?? ''}, ${_hotel?.city ?? ''}',
                               style: const TextStyle(fontSize: 11, color: textDark),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
                         ],
                       ),
@@ -463,15 +582,9 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               const Text('Reviews',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: textDark)),
               GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ReviewsPage(
-                      hotelId: widget.hotelId,
-                      hotelName: _hotel?.name ?? '',
-                    ),
-                  ),
-                ),
+                onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => ReviewsPage(
+                    hotelId: widget.hotelId, hotelName: _hotel?.name ?? ''))),
                 child: const Text('See All',
                   style: TextStyle(fontSize: 12, color: primaryBlue, fontWeight: FontWeight.w600)),
               ),
@@ -502,8 +615,9 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           CircleAvatar(
             radius: 20,
             backgroundColor: Colors.grey[200],
-            backgroundImage: profilePhoto != null ? NetworkImage(profilePhoto) : null,
-            child: profilePhoto == null
+            backgroundImage: profilePhoto != null && profilePhoto.isNotEmpty
+                ? NetworkImage(profilePhoto) : null,
+            child: profilePhoto == null || profilePhoto.isEmpty
                 ? Text(name.substring(0, 1).toUpperCase(),
                     style: const TextStyle(fontWeight: FontWeight.bold, color: primaryBlue))
                 : null,
@@ -530,8 +644,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(comment,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: textGrey, height: 1.4)),
               ],
             ),
@@ -584,24 +697,12 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                           bottomLeft: Radius.circular(12),
                         ),
                         child: thumbnail.isNotEmpty
-                            ? Image.network(
-                                thumbnail,
-                                width: 90,
-                                height: 110,
-                                fit: BoxFit.cover,
+                            ? Image.network(thumbnail, width: 90, height: 110, fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Container(
-                                  width: 90,
-                                  height: 110,
-                                  color: Colors.grey[200],
-                                  child: const Icon(Icons.hotel, color: Colors.grey),
-                                ),
-                              )
-                            : Container(
-                                width: 90,
-                                height: 110,
-                                color: Colors.grey[200],
-                                child: const Icon(Icons.hotel, color: Colors.grey),
-                              ),
+                                  width: 90, height: 110, color: Colors.grey[200],
+                                  child: const Icon(Icons.hotel, color: Colors.grey)))
+                            : Container(width: 90, height: 110, color: Colors.grey[200],
+                                child: const Icon(Icons.hotel, color: Colors.grey)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -646,26 +747,6 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildSeeDetailButton() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        width: double.infinity,
-        height: 52,
-        child: ElevatedButton(
-          onPressed: () {},
-          style: ElevatedButton.styleFrom(
-            backgroundColor: primaryBlue,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            elevation: 0,
-          ),
-          child: const Text('See Detail',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-        ),
       ),
     );
   }
