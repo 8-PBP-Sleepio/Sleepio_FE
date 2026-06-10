@@ -23,37 +23,42 @@ class _AddReviewPageState extends State<AddReviewPage> {
   int _tempRating = 0;
   final TextEditingController _commentController = TextEditingController();
 
-  List<File> _selectedImages = [];
+  final List<File> _selectedImages = [];
   final ImagePicker _picker = ImagePicker();
   bool _isLoading = false;
 
   Future<void> _pickImage(ImageSource source) async {
     if (source == ImageSource.camera) {
-      final result = await Navigator.push<File>(
+      await Navigator.push<void>(
         context,
         MaterialPageRoute(
           builder: (context) => CameraScreen(
             onImageCaptured: (file) {
-              Navigator.pop(context, file);
+              if (!mounted) return;
+              _addImages([file]);
             },
           ),
         ),
       );
-      if (result != null && mounted) {
-        setState(() {
-          _selectedImages.add(result);
-        });
-      }
     } else {
-      final List<XFile>? pickedFiles = await _picker.pickMultiImage(
-        imageQuality: 80,
-      );
-      if (pickedFiles != null && pickedFiles.isNotEmpty && mounted) {
-        setState(() {
-          _selectedImages.addAll(pickedFiles.map((file) => File(file.path)));
-        });
+      final pickedFiles = await _picker.pickMultiImage(imageQuality: 80);
+      if (pickedFiles.isNotEmpty && mounted) {
+        _addImages(pickedFiles.map((file) => File(file.path)));
       }
     }
+  }
+
+  void _addImages(Iterable<File> images) {
+    final existingPaths = _selectedImages.map((file) => file.path).toSet();
+    final newImages = images
+        .where((image) => existingPaths.add(image.path))
+        .toList();
+
+    if (newImages.isEmpty) return;
+
+    setState(() {
+      _selectedImages.addAll(newImages);
+    });
   }
 
   void _showImagePickerOptions() {
@@ -61,17 +66,22 @@ class _AddReviewPageState extends State<AddReviewPage> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      barrierColor: Colors.black.withValues(alpha: 0.08),
       builder: (sheetContext) {
         final media = MediaQuery.of(sheetContext);
         final preferredHeight = (media.size.height * 0.38)
-            .clamp(200.0, 280.0)
+            .clamp(230.0, 300.0)
             .toDouble();
+        final maxHeight = media.size.height - media.padding.top - 24;
+        final sheetHeight = preferredHeight > maxHeight
+            ? maxHeight
+            : preferredHeight;
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: SizedBox(
             width: double.infinity,
-            height: preferredHeight,
+            height: sheetHeight,
             child: DecoratedBox(
               decoration: const BoxDecoration(
                 color: Color(0xFFF6F6F7),
@@ -96,6 +106,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
                     _PhotoActionButton(
                       icon: Icons.camera_alt_outlined,
                       label: 'Take Photo',
+                      height: 28,
+                      iconSize: 11,
+                      fontSize: 9,
                       onPressed: () {
                         Navigator.pop(sheetContext);
                         _pickImage(ImageSource.camera);
@@ -105,6 +118,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
                     _PhotoActionButton(
                       icon: Icons.photo_library_outlined,
                       label: 'Add Photos From Gallery',
+                      height: 28,
+                      iconSize: 11,
+                      fontSize: 9,
                       onPressed: () {
                         Navigator.pop(sheetContext);
                         _pickImage(ImageSource.gallery);
@@ -369,86 +385,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
             ),
             const SizedBox(height: 20),
 
-            // Add photos section
-            const Text(
-              "Add photos or videos",
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: textBlue,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Photo grid
-            _selectedImages.isEmpty
-                ? InkWell(
-                    onTap: _showImagePickerOptions,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: double.infinity,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8F9FC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFFE7E9EF),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: buttonBlue.withOpacity(0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.camera_alt_outlined,
-                              color: buttonBlue,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            "Add photos or videos",
-                            style: TextStyle(
-                              color: Color(0xFF6D7890),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        height: 100,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _selectedImages.length + 1,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 10),
-                          itemBuilder: (context, index) {
-                            if (index == _selectedImages.length) {
-                              return _AddMorePhotoTile(
-                                onTap: _showImagePickerOptions,
-                              );
-                            }
-                            return _SelectedPhotoTile(
-                              image: _selectedImages[index],
-                              onRemove: () => _removeImage(index),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+            _buildPhotoComposer(),
           ],
         ),
       ),
@@ -458,7 +395,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               offset: const Offset(0, -4),
               blurRadius: 12,
             ),
@@ -498,6 +435,53 @@ class _AddReviewPageState extends State<AddReviewPage> {
       ),
     );
   }
+
+  Widget _buildPhotoComposer() {
+    if (_selectedImages.isEmpty) {
+      return _PhotoActionButton(
+        icon: Icons.camera_alt_outlined,
+        label: 'Add photos or videos',
+        height: 28,
+        iconSize: 11,
+        fontSize: 9,
+        onPressed: _showImagePickerOptions,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'PHOTOS',
+          style: TextStyle(
+            color: textBlue,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 74,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _selectedImages.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              if (index == _selectedImages.length) {
+                return _AddMorePhotoTile(onTap: _showImagePickerOptions);
+              }
+
+              return _SelectedPhotoTile(
+                image: _selectedImages[index],
+                onRemove: () => _removeImage(index),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PhotoActionButton extends StatelessWidget {
@@ -505,24 +489,32 @@ class _PhotoActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.height = 36,
+    this.iconSize = 14,
+    this.fontSize = 11,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+  final double height;
+  final double iconSize;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 40,
+      width: double.infinity,
+      height: height,
       child: ElevatedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 16),
+        icon: Icon(icon, size: iconSize),
         label: Text(
           label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w800,
             letterSpacing: .2,
           ),
         ),
@@ -533,7 +525,7 @@ class _PhotoActionButton extends StatelessWidget {
           minimumSize: Size.zero,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
       ),
     );
@@ -549,26 +541,28 @@ class _SelectedPhotoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 100,
-      height: 100,
+      width: 74,
+      height: 74,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
+            top: 4,
+            right: 4,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(6),
               child: Image.file(image, fit: BoxFit.cover),
             ),
           ),
           Positioned(
-            top: -4,
-            right: -4,
+            top: 0,
+            right: 0,
             child: InkWell(
               onTap: onRemove,
               borderRadius: BorderRadius.circular(10),
               child: Container(
-                width: 22,
-                height: 22,
+                width: 18,
+                height: 18,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -580,7 +574,7 @@ class _SelectedPhotoTile extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(Icons.close, size: 14, color: Colors.black87),
+                child: const Icon(Icons.close, size: 12, color: Colors.black87),
               ),
             ),
           ),
@@ -598,38 +592,77 @@ class _AddMorePhotoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 100,
-      height: 100,
+      width: 74,
+      height: 74,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFF8F9FC),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE7E9EF), width: 1.5),
+        borderRadius: BorderRadius.circular(7),
+        child: CustomPaint(
+          painter: _DashedBorderPainter(
+            color: const Color(0xFFBBC5D2),
+            radius: 7,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.add_a_photo_outlined,
-                color: _AddReviewPageState.buttonBlue,
-                size: 24,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'ADD MORE',
-                style: TextStyle(
-                  color: _AddReviewPageState.buttonBlue,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
+          child: const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_a_photo_outlined,
+                  color: Color(0xFF6E7888),
+                  size: 18,
                 ),
-              ),
-            ],
+                SizedBox(height: 6),
+                Text(
+                  'ADD MORE',
+                  style: TextStyle(
+                    color: Color(0xFF6E7888),
+                    fontSize: 8,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+      );
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      const dashWidth = 4.5;
+      const dashGap = 3.5;
+
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dashWidth),
+          paint,
+        );
+        distance += dashWidth + dashGap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }
