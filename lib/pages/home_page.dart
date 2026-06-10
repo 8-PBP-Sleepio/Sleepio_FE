@@ -5,16 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
-// Pastikan import ini sesuai dengan struktur folder Anda
-// import '../client/api_config.dart';
+import '../client/api_config.dart';
 // import 'profile_page.dart';
 import 'find_location_page.dart';
 import 'history_page.dart'; // Diperlukan untuk tab History
 //import 'booking_page.dart';
-
-class ApiConfig {
-  static const String baseUrl = 'http://127.0.0.1:8000/api'; 
-}
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -130,20 +125,30 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   // --- FUNGSI MENGAMBIL DATA HOTEL DARI API ---
   Future<List<HotelModel>> _fetchHotels({String query = '', String city = ''}) async {
     try {
-      final cityParam = city.isNotEmpty ? '&city=$city' : '';
-      final latParam = _currentLat != null ? '&lat=$_currentLat' : '';
-      final lngParam = _currentLng != null ? '&lng=$_currentLng' : '';
-      
-      final url = Uri.parse('${ApiConfig.baseUrl}/hotels?search=$query$cityParam$latParam$lngParam');
-      
-      final response = await http.get(url);
+      final response = await http.get(
+        ApiConfig.uri(
+          'hotels',
+          queryParameters: {
+            if (query.isNotEmpty) 'search': query,
+            if (city.isNotEmpty) 'city': city,
+            if (_currentLat != null) 'lat': _currentLat.toString(),
+            if (_currentLng != null) 'lng': _currentLng.toString(),
+          },
+        ),
+        headers: {"Accept": "application/json"},
+      );
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> jsonResponse = json.decode(response.body);
 
         if (jsonResponse['status'] == true && jsonResponse['data'] != null) {
           final List<dynamic> data = jsonResponse['data']['data']; 
-          return data.map((hotel) => HotelModel.fromJson(hotel)).toList();
+          final hotels = data.map((hotel) => HotelModel.fromJson(hotel)).toList();
+          final lowestRoomPrices = await _fetchLowestRoomPricesByHotel();
+
+          return hotels
+              .map((hotel) => hotel.copyWith(price: lowestRoomPrices[hotel.id] ?? hotel.price))
+              .toList();
         } else {
           throw Exception(jsonResponse['message'] ?? 'Format data tidak sesuai');
         }
@@ -153,6 +158,60 @@ class _HomeTabContentState extends State<_HomeTabContent> {
     } catch (e) {
       throw Exception('Kesalahan koneksi atau server: $e');
     }
+  }
+
+  Future<Map<int, double>> _fetchLowestRoomPricesByHotel() async {
+    try {
+      final response = await http.get(
+        ApiConfig.uri('rooms', queryParameters: {'per_page': '1000'}),
+        headers: {"Accept": "application/json"},
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) return {};
+
+      final Map<String, dynamic> jsonResponse = json.decode(response.body);
+      final roomsData = _readDataList(jsonResponse['data']);
+      final lowestPrices = <int, double>{};
+
+      for (final room in roomsData) {
+        if (room is! Map<String, dynamic>) continue;
+
+        final hotelId = _parseInt(room['hotel_id']);
+        final price = _parseDouble(room['price_per_night']);
+        if (hotelId == 0 || price <= 0) continue;
+
+        final currentPrice = lowestPrices[hotelId];
+        if (currentPrice == null || price < currentPrice) {
+          lowestPrices[hotelId] = price;
+        }
+      }
+
+      return lowestPrices;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  List<dynamic> _readDataList(dynamic data) {
+    if (data is List<dynamic>) return data;
+    if (data is Map<String, dynamic> && data['data'] is List<dynamic>) {
+      return data['data'] as List<dynamic>;
+    }
+    return const [];
+  }
+
+  int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
+  double _parseDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    return double.tryParse(value.toString()) ?? 0;
   }
 
   void _onSearchChanged(String query) {
@@ -389,7 +448,7 @@ class _PopularHotelCard extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                 child: Image.network(
                   hotel.imageUrl, height: 130, width: double.infinity, fit: BoxFit.cover,
-                  errorBuilder: (context, _, __) => Container(height: 130, color: Colors.grey[300], child: const Icon(Icons.image_not_supported, color: Colors.grey)),
+                  errorBuilder: (context, _, _) => Container(height: 130, color: Colors.grey[300], child: const Icon(Icons.image_not_supported, color: Colors.grey)),
                 ),
               ),
               Padding(
@@ -468,7 +527,7 @@ class _NearbyHotelCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: Image.network(
                     hotel.imageUrl, width: 80, height: 80, fit: BoxFit.cover,
-                    errorBuilder: (context, _, __) => Container(width: 80, height: 80, color: Colors.grey[300], child: const Icon(Icons.image_not_supported, color: Colors.grey)),
+                    errorBuilder: (context, _, _) => Container(width: 80, height: 80, color: Colors.grey[300], child: const Icon(Icons.image_not_supported, color: Colors.grey)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -527,6 +586,19 @@ class HotelModel {
     required this.rating, required this.imageUrl, required this.reviewCount, required this.price,
   });
 
+  HotelModel copyWith({double? price}) {
+    return HotelModel(
+      id: id,
+      name: name,
+      address: address,
+      city: city,
+      rating: rating,
+      imageUrl: imageUrl,
+      reviewCount: reviewCount,
+      price: price ?? this.price,
+    );
+  }
+
   factory HotelModel.fromJson(Map<String, dynamic> json) {
     String image = "https://via.placeholder.com/150";
     if (json['hotel_images'] != null && (json['hotel_images'] as List).isNotEmpty) {
@@ -542,7 +614,7 @@ class HotelModel {
       city: json['city'] ?? '',
       rating: double.tryParse(json['average_rating']?.toString() ?? '0') ?? 0.0,
       reviewCount: json['review_count'] ?? 0, 
-      price: json['starting_price'] != null ? double.parse(json['starting_price'].toString()) : 0.0, 
+      price: json['starting_price'] != null ? double.tryParse(json['starting_price'].toString()) ?? 0.0 : 0.0,
       imageUrl: image,
     );
   }
@@ -599,7 +671,7 @@ class _SleepioBottomNavigationItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? Colors.white : Colors.white.withOpacity(0.72);
+    final color = selected ? Colors.white : Colors.white.withValues(alpha: 0.72);
     return InkWell(
       onTap: onTap,
       child: SizedBox(
