@@ -9,7 +9,7 @@ class RoomTypeModel {
   final int capacity;
   final int availableRooms;
   final List<String> images;
-  final int sampleRoomId; // 🔥 TAMBAHKAN FIELD INI
+  final int sampleRoomId;
 
   RoomTypeModel({
     required this.id,
@@ -20,29 +20,68 @@ class RoomTypeModel {
     required this.capacity,
     required this.availableRooms,
     this.images = const [],
-    required this.sampleRoomId, // 🔥 TAMBAHKAN
+    required this.sampleRoomId,
   });
 
-  factory RoomTypeModel.fromJson(Map<String, dynamic> json) => RoomTypeModel(
-    id: json["id"],
-    name: json["name"],
-    description: json["description"] ?? "",
-    minPrice: _parseInt(json["min_price"]),
-    maxPrice: _parseInt(json["max_price"]),
-    capacity: json["capacity"] ?? 2,
-    availableRooms: _parseInt(json["available_rooms"]),
-    images: json["images"] != null ? List<String>.from(json["images"]) : [],
-    sampleRoomId: json["sample_room_id"] ?? 0, // 🔥 TAMBAHKAN
-  );
+  factory RoomTypeModel.fromJson(Map<String, dynamic> json) {
+    return RoomTypeModel(
+      id: _parseInt(json["id"] ?? json["room_type_id"]),
+      name: _readString(
+        json["name"] ?? json["title"] ?? json["room_type"]?["name"],
+        fallback: "Room",
+      ),
+      description: _readString(json["description"]),
+      minPrice: _parseInt(json["min_price"] ?? json["price_per_night"]),
+      maxPrice: _parseInt(
+        json["max_price"] ?? json["min_price"] ?? json["price_per_night"],
+      ),
+      capacity: _parseInt(json["capacity"], fallback: 2),
+      availableRooms: _parseInt(
+        json["available_rooms"] ?? json["available_room"],
+        fallback: 1,
+      ),
+      images: _parseImages(json),
+      sampleRoomId: _parseInt(json["sample_room_id"] ?? json["room_id"]),
+    );
+  }
 
-  static int _parseInt(dynamic value) {
-    if (value == null) return 0;
+  static int _parseInt(dynamic value, {int fallback = 0}) {
+    if (value == null) return fallback;
     if (value is int) return value;
-    if (value is String) {
-      return int.parse(double.parse(value).toStringAsFixed(0));
-    }
     if (value is double) return value.toInt();
-    return 0;
+    if (value is String) {
+      final parsed = double.tryParse(value);
+      return parsed?.toInt() ?? fallback;
+    }
+    return fallback;
+  }
+
+  static String _readString(dynamic value, {String fallback = ""}) {
+    final text = value?.toString().trim();
+    if (text == null || text.isEmpty) return fallback;
+    return text;
+  }
+
+  static List<String> _parseImages(Map<String, dynamic> json) {
+    final images = json["images"];
+    if (images is List) {
+      return images.map((image) => image.toString()).toList();
+    }
+
+    final roomImages = json["room_images"];
+    if (roomImages is List) {
+      return roomImages
+          .map((image) {
+            if (image is Map<String, dynamic>) {
+              return image["image_url"]?.toString() ?? "";
+            }
+            return image.toString();
+          })
+          .where((image) => image.isNotEmpty)
+          .toList();
+    }
+
+    return const [];
   }
 
   String get priceRange {

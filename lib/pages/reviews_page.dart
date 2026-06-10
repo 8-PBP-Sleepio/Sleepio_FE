@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../client/api_config.dart';
+import '../navigation/sleepio_navigation.dart';
+import '../widgets/sleepio_bottom_navigation_bar.dart';
 import 'review_detail_page.dart';
 
 class ReviewsPage extends StatefulWidget {
@@ -863,65 +865,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
   }
 
   Widget _buildBottomNav() {
-    return Container(
-      height: 60,
-      color: const Color(0xFF315DBB),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => Navigator.popUntil(context, (r) => r.isFirst),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.home_outlined, color: Colors.white, size: 20),
-                  SizedBox(height: 2),
-                  Text(
-                    'Home',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: () {},
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.calendar_month_outlined,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'My Booking',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: () {},
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.person, color: Colors.white, size: 20),
-                  SizedBox(height: 2),
-                  Text(
-                    'Profile',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return SleepioBottomNavigationBar(
+      currentIndex: 0,
+      onTap: (index) => openSleepioTab(context, index),
     );
   }
 }

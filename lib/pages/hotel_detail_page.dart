@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import '../client/api_config.dart';
 import '../models/hotel_model.dart';
 import '../models/facility_model.dart';
+import '../navigation/sleepio_navigation.dart';
+import '../widgets/sleepio_bottom_navigation_bar.dart';
 import 'all_facilities_page.dart';
+import 'full_screen_map_page.dart';
 import 'reviews_page.dart';
 import 'booking/room_detail_page.dart';
 
@@ -34,10 +39,41 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   int _currentImageIndex = 0;
   List<String> _hotelImages = [];
 
+  LatLng? get _hotelCoordinates {
+    if (_hotel?.latitude == null || _hotel?.longitude == null) return null;
+    return LatLng(_hotel!.latitude!, _hotel!.longitude!);
+  }
+
   @override
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  void _openFullScreenMap() {
+    final coordinates = _hotelCoordinates;
+    if (coordinates == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hotel coordinates are temporarily unavailable.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FullScreenMapPage(
+          hotelName: _hotel?.name ?? 'Hotel',
+          hotelAddress: '${_hotel?.address ?? ''}, ${_hotel?.city ?? ''}',
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+          hotelThumbnail: _hotel?.thumbnail,
+        ),
+      ),
+    );
   }
 
   Future<void> _loadData() async {
@@ -671,6 +707,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   }
 
   Widget _buildLocation() {
+    final coordinates = _hotelCoordinates;
+
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.all(16),
@@ -689,7 +727,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                 ),
               ),
               GestureDetector(
-                onTap: () {},
+                onTap: _openFullScreenMap,
                 child: const Text(
                   'Open Map',
                   style: TextStyle(
@@ -702,56 +740,80 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            height: 160,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: const Color(0xFFE8EEF7),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(color: const Color(0xFFD4E2F4)),
-                  Icon(Icons.map_outlined, size: 48, color: Colors.grey[400]),
-                  Positioned(
-                    bottom: 12,
-                    left: 12,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
+          GestureDetector(
+            onTap: _openFullScreenMap,
+            child: Container(
+              height: 160,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFFE8EEF7),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: coordinates == null
+                    ? Stack(
+                        alignment: Alignment.center,
                         children: [
-                          const Icon(
-                            Icons.location_on,
-                            size: 14,
-                            color: primaryBlue,
+                          Container(color: const Color(0xFFD4E2F4)),
+                          Icon(
+                            Icons.map_outlined,
+                            size: 48,
+                            color: Colors.grey[400],
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '${_hotel?.address ?? ''}, ${_hotel?.city ?? ''}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: textDark,
+                          Positioned(
+                            bottom: 12,
+                            left: 12,
+                            right: 12,
+                            child: _LocationCaption(
+                              text:
+                                  '${_hotel?.address ?? ''}, ${_hotel?.city ?? ''}',
+                            ),
+                          ),
+                        ],
+                      )
+                    : Stack(
+                        children: [
+                          FlutterMap(
+                            options: MapOptions(
+                              initialCenter: coordinates,
+                              initialZoom: 15,
+                              interactionOptions: const InteractionOptions(
+                                flags: InteractiveFlag.none,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate:
+                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.sleepio.fe',
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: coordinates,
+                                    width: 40,
+                                    height: 40,
+                                    child: const Icon(
+                                      Icons.location_pin,
+                                      color: Colors.red,
+                                      size: 40,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          Positioned(
+                            bottom: 12,
+                            left: 12,
+                            right: 12,
+                            child: _LocationCaption(
+                              text:
+                                  '${_hotel?.address ?? ''}, ${_hotel?.city ?? ''}',
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
@@ -911,14 +973,6 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                   color: textDark,
                 ),
               ),
-              const Text(
-                'See All',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: primaryBlue,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1045,65 +1099,9 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   }
 
   Widget _buildBottomNav() {
-    return Container(
-      height: 60,
-      color: const Color(0xFF315DBB),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => Navigator.popUntil(context, (r) => r.isFirst),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.home_outlined, color: Colors.white, size: 20),
-                  SizedBox(height: 2),
-                  Text(
-                    'Home',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: () {},
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.calendar_month_outlined,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'My Booking',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              onTap: () {},
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.person, color: Colors.white, size: 20),
-                  SizedBox(height: 2),
-                  Text(
-                    'Profile',
-                    style: TextStyle(color: Colors.white, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return SleepioBottomNavigationBar(
+      currentIndex: 0,
+      onTap: (index) => openSleepioTab(context, index),
     );
   }
 
@@ -1134,5 +1132,39 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
       default:
         return Icons.star;
     }
+  }
+}
+
+class _LocationCaption extends StatelessWidget {
+  const _LocationCaption({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(blurRadius: 8, color: Colors.black.withValues(alpha: 0.08)),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.location_on, size: 14, color: Color(0xFF1B4FBE)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF1A1A2E)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

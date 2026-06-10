@@ -5,6 +5,8 @@ class HotelModel {
   final String description;
   final String address;
   final String city;
+  final double? latitude;
+  final double? longitude;
   final String? thumbnail;
   final double averageRating;
 
@@ -14,6 +16,8 @@ class HotelModel {
     required this.description,
     required this.address,
     required this.city,
+    this.latitude,
+    this.longitude,
     this.thumbnail,
     required this.averageRating,
   });
@@ -24,6 +28,8 @@ class HotelModel {
     description: _parseString(json["description"]),
     address: _parseString(json["address"]),
     city: _parseString(json["city"]),
+    latitude: _parseDoubleOrNull(json["latitude"]),
+    longitude: _parseDoubleOrNull(json["longitude"]),
     thumbnail: _parseStringOrNull(json["thumbnail"]),
     averageRating: _parseDouble(json["average_rating"]),
   );
@@ -42,6 +48,16 @@ class HotelModel {
     if (value is int) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0.0;
     return 0.0;
+  }
+
+  static double? _parseDoubleOrNull(dynamic value) {
+    if (value == null) return null;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String && value.trim().isNotEmpty) {
+      return double.tryParse(value);
+    }
+    return null;
   }
 
   static String _parseString(dynamic value) {

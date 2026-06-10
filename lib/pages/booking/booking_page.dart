@@ -17,10 +17,16 @@ import '../../client/room_type_client.dart';
 import 'checkout_page.dart';
 
 class BookingPage extends StatefulWidget {
-  const BookingPage({super.key, required this.hotelId, this.initialRoomTypeId});
+  const BookingPage({
+    super.key,
+    required this.hotelId,
+    this.initialRoomTypeId,
+    this.initialGuestTotal,
+  });
 
   final int hotelId;
   final int? initialRoomTypeId;
+  final int? initialGuestTotal;
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -55,6 +61,14 @@ class _BookingPageState extends State<BookingPage> {
   @override
   void initState() {
     super.initState();
+    final initialGuestTotal = widget.initialGuestTotal;
+    if (initialGuestTotal != null) {
+      guestTotal = initialGuestTotal < 1
+          ? 1
+          : initialGuestTotal > 6
+          ? 6
+          : initialGuestTotal;
+    }
     loadData();
   }
 
