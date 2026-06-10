@@ -1,6 +1,3 @@
-// lib/models/booking_model.dart
-import 'addon_model.dart';
-
 class BookingModel {
   final int id;
   final String bookingCode;

@@ -100,25 +100,33 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   }
 
   Future<void> _loadRecommendations() async {
-    final List<HotelModel> hotels = [];
-    for (final id in [2, 3]) {
-      if (id == widget.hotelId) continue;
-      final response = await http.get(
-        ApiConfig.uri('hotels/$id'),
-        headers: {"Accept": "application/json"},
-      );
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        hotels.add(HotelModel.fromJson(data['data']));
-      }
-    }
+    final response = await http.get(
+      ApiConfig.uri('hotels', queryParameters: {'per_page': '6'}),
+      headers: {"Accept": "application/json"},
+    );
+    if (response.statusCode != 200) return;
+
+    final data = json.decode(response.body);
+    final hotelsData = _readDataList(data['data']);
+    final hotels = hotelsData
+        .whereType<Map<String, dynamic>>()
+        .map(HotelModel.fromJson)
+        .where((hotel) => hotel.id != widget.hotelId)
+        .take(4)
+        .toList();
+
     if (mounted) setState(() => _recommendedHotels = hotels);
   }
 
-  String _getDisplayRating(String name, dynamic rating) {
-    if (name == 'Kinaya') return '4.8';
-    if (name == 'Rachel') return '4.7';
-    if (name == 'Beatrix') return '5.0';
+  List<dynamic> _readDataList(dynamic data) {
+    if (data is List<dynamic>) return data;
+    if (data is Map<String, dynamic> && data['data'] is List<dynamic>) {
+      return data['data'] as List<dynamic>;
+    }
+    return const [];
+  }
+
+  String _getDisplayRating(dynamic rating) {
     return '$rating';
   }
 
@@ -497,7 +505,9 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => RoomDetailPage(roomData: room),
+                  builder: (_) => RoomDetailPage(
+                    roomData: {...room, 'hotel_id': widget.hotelId},
+                  ),
                 ),
               ),
               child: Container(
@@ -851,7 +861,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                         const Icon(Icons.star, color: starColor, size: 14),
                         const SizedBox(width: 2),
                         Text(
-                          _getDisplayRating(name, rating),
+                          _getDisplayRating(rating),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,

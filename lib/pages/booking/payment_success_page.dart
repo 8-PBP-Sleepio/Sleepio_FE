@@ -4,6 +4,7 @@ import '../../models/addon_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
+import '../home_page.dart';
 import 'qr_page.dart';
 import 'receipt_pdf_preview_page.dart';
 
@@ -77,6 +78,14 @@ class PaymentSuccessPage extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => ReceiptPdfPreviewPage(receiptData: _receiptData),
       ),
+    );
+  }
+
+  void _goToHistory(BuildContext context) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const HomePage(initialIndex: 2)),
+      (route) => false,
     );
   }
 
@@ -199,6 +208,20 @@ class PaymentSuccessPage extends StatelessWidget {
 
                   label: const Text(
                     "Preview PDF Receipt",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: TextButton(
+                  onPressed: () => _goToHistory(context),
+                  child: const Text(
+                    "Back to Booking History",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),

@@ -18,25 +18,6 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
 
   final TextEditingController _commentController = TextEditingController();
 
-  // Dummy komentar
-  final List<Map<String, dynamic>> _dummyComments = [
-    {
-      'isManagement': true,
-      'name': 'Manajemen Hotel',
-      'date': '16 Okt 2023',
-      'comment':
-          '"Thank you, Kinaya, for your positive review! We\'re glad you enjoyed our facilities and services. We look forward to welcoming you back on your next visit."',
-    },
-    {
-      'isManagement': false,
-      'name': 'Siti Aminah',
-      'date': '17 Okt 2023',
-      'comment':
-          'Wow, I\'m even more convinced to book here next month. Thanks for the review, Kinaya!',
-      'profilePhoto': null,
-    },
-  ];
-
   @override
   void dispose() {
     _commentController.dispose();
@@ -65,6 +46,36 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     }
   }
 
+  List<Map<String, dynamic>> _readComments(Map<String, dynamic> review) {
+    final rawComments = review['comments'];
+    if (rawComments is! List<dynamic>) return const [];
+
+    return rawComments
+        .whereType<Map<String, dynamic>>()
+        .map((comment) {
+          final user = comment['user'] as Map<String, dynamic>?;
+          return {
+            'isManagement':
+                comment['is_management'] == true ||
+                comment['isManagement'] == true ||
+                comment['type']?.toString().toLowerCase() == 'management',
+            'name':
+                comment['name']?.toString() ??
+                user?['name']?.toString() ??
+                'User',
+            'date': _formatTimeAgo(comment['created_at']?.toString() ?? ''),
+            'comment':
+                comment['comment']?.toString() ??
+                comment['content']?.toString() ??
+                '',
+          };
+        })
+        .where((comment) {
+          return (comment['comment'] as String).isNotEmpty;
+        })
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final review = widget.review;
@@ -74,6 +85,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     final comment = review['comment'] ?? '';
     final profilePhoto = user?['profile_photo'] as String?;
     final reviewImages = review['review_images'] as List<dynamic>? ?? [];
+    final comments = _readComments(review);
     final createdAt = review['created_at'] as String? ?? '';
     final timeAgo = _formatTimeAgo(createdAt);
 
@@ -186,21 +198,22 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                     const SizedBox(height: 12),
                     _buildPhotoGallery(reviewImages),
                   ],
-                  const SizedBox(height: 20),
-                  const Divider(),
-                  const SizedBox(height: 16),
-                  // Komentar section
-                  const Text(
-                    'Komentar',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: textDark,
+                  if (comments.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Komentar',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  ..._dummyComments.map((c) => _buildCommentItem(c)),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                    ...comments.map((c) => _buildCommentItem(c)),
+                    const SizedBox(height: 16),
+                  ],
                 ],
               ),
             ),

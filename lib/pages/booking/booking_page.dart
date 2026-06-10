@@ -13,13 +13,14 @@ import '../../client/addon_client.dart';
 import '../../client/booking_client.dart';
 import '../../client/hotel_client.dart';
 import '../../client/room_type_client.dart';
-import '../../client/room_client.dart';
-import '../../models/room_model.dart';
 
 import 'checkout_page.dart';
 
 class BookingPage extends StatefulWidget {
-  const BookingPage({super.key});
+  const BookingPage({super.key, required this.hotelId, this.initialRoomTypeId});
+
+  final int hotelId;
+  final int? initialRoomTypeId;
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -38,7 +39,6 @@ class _BookingPageState extends State<BookingPage> {
   DateTime? checkIn;
   DateTime? checkOut;
 
-  // State untuk data dari API
   List<RoomTypeModel> roomTypes = [];
   int selectedRoomType = 0;
   List<AddonModel> addons = [];
@@ -64,34 +64,29 @@ class _BookingPageState extends State<BookingPage> {
     });
 
     try {
-      // 🔥 LANGSUNG TEMBAK HOTEL ID 1
-      // GANTI ANGKA 1 DENGAN ID HOTEL YANG DIINGINKAN (1, 2, 3, 4, dst)
-      final int selectedHotelId = 4; // ← GANTI DI SINI
-
       final results = await Future.wait([
-        RoomTypeClient.getRoomTypesByHotel(selectedHotelId),
+        RoomTypeClient.getRoomTypesByHotel(widget.hotelId),
         AddonClient.fetchAll(),
-        HotelClient.getHotel(selectedHotelId),
+        HotelClient.getHotel(widget.hotelId),
       ]);
 
       final roomTypesData = results[0] as List<RoomTypeModel>;
       final addonsData = results[1] as List<AddonModel>;
       final hotelData = results[2] as HotelModel?;
 
-      // Filter berdasarkan kapasitas
       final availableRoomTypes = roomTypesData.where((rt) {
         return rt.capacity >= guestTotal && rt.availableRooms > 0;
       }).toList();
 
-      print("✅ Hotel ID: $selectedHotelId");
-      print("✅ Hotel Name: ${hotelData?.name}");
-      print("✅ All Room Types: ${roomTypesData.length}");
-      print("✅ Available for $guestTotal guests: ${availableRoomTypes.length}");
+      final preferredIndex = availableRoomTypes.indexWhere(
+        (roomType) => roomType.id == widget.initialRoomTypeId,
+      );
 
       setState(() {
         roomTypes = availableRoomTypes;
         addons = addonsData;
         currentHotel = hotelData;
+        selectedRoomType = preferredIndex >= 0 ? preferredIndex : 0;
         isLoading = false;
       });
 
@@ -107,7 +102,6 @@ class _BookingPageState extends State<BookingPage> {
         );
       }
     } catch (e) {
-      print("❌ ERROR: $e");
       setState(() {
         isLoading = false;
       });
@@ -139,7 +133,7 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   Future<void> pickDateRange() async {
-    DateTime tempCheckIn = checkIn ?? DateTime.now();
+    DateTime? tempCheckIn = checkIn;
     DateTime? tempCheckOut = checkOut;
     await showDialog(
       context: context,
@@ -487,7 +481,7 @@ class _BookingPageState extends State<BookingPage> {
                                             tempCheckOut = null;
                                           } else {
                                             if (selectedDay.isAfter(
-                                              tempCheckIn,
+                                              tempCheckIn!,
                                             )) {
                                               tempCheckOut = selectedDay;
                                             } else {
@@ -658,6 +652,7 @@ class _BookingPageState extends State<BookingPage> {
                 selectedAddons: selectedAddons,
                 hotelName: currentHotel?.name ?? "Hotel",
                 hotelAddress: currentHotel?.address ?? "",
+                hotelThumbnail: currentHotel?.thumbnail,
               ),
             ),
           );
@@ -722,7 +717,9 @@ class _BookingPageState extends State<BookingPage> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: currentHotel?.thumbnail != null
+                              child:
+                                  currentHotel?.thumbnail != null &&
+                                      currentHotel!.thumbnail!.isNotEmpty
                                   ? Image.network(
                                       currentHotel!.thumbnail!,
                                       width: 56,
@@ -1003,7 +1000,7 @@ class _BookingPageState extends State<BookingPage> {
                     boxShadow: [
                       BoxShadow(
                         blurRadius: 10,
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                       ),
                     ],
                   ),

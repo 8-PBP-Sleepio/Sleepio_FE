@@ -19,6 +19,7 @@ class CheckoutPage extends StatefulWidget {
   final DateTime checkOut;
   final String hotelName;
   final String hotelAddress;
+  final String? hotelThumbnail;
   final List<AddonModel> selectedAddons;
 
   const CheckoutPage({
@@ -34,6 +35,7 @@ class CheckoutPage extends StatefulWidget {
     required this.checkOut,
     required this.hotelName,
     required this.hotelAddress,
+    this.hotelThumbnail,
     required this.selectedAddons,
   });
 
@@ -45,6 +47,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
   static const Color primaryBlue = Color(0xff4054B2);
   String selectedPayment = "";
   bool isProcessing = false;
+
+  Widget _hotelImageFallback() {
+    return Container(
+      width: 72,
+      height: 72,
+      color: Colors.grey.shade300,
+      child: const Icon(Icons.hotel, size: 36),
+    );
+  }
 
   Future<void> _processPayment() async {
     if (isProcessing) return;
@@ -226,12 +237,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          color: Colors.grey.shade300,
-                          child: const Icon(Icons.hotel, size: 36),
-                        ),
+                        child:
+                            widget.hotelThumbnail != null &&
+                                widget.hotelThumbnail!.isNotEmpty
+                            ? Image.network(
+                                widget.hotelThumbnail!,
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, _, _) =>
+                                    _hotelImageFallback(),
+                              )
+                            : _hotelImageFallback(),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

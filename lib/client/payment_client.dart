@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart';
 
+import '../services/auth_service.dart';
 import 'api_config.dart';
 
 class PaymentClient {
@@ -20,10 +21,7 @@ class PaymentClient {
 
       final response = await post(
         uri,
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-        },
+        headers: AuthService.authHeaders,
         body: json.encode(paymentData),
       );
 

@@ -39,6 +39,13 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
     });
   }
 
+  int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
   String _formatPrice(dynamic price) {
     final amount = double.tryParse(price.toString()) ?? 0;
     return NumberFormat.currency(
@@ -300,10 +307,27 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
                     height: 52,
                     child: ElevatedButton(
                       onPressed: () {
+                        final hotelId = _parseInt(widget.roomData['hotel_id']);
+                        if (hotelId == 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Hotel data is incomplete. Please reopen this room from hotel detail.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const BookingPage(),
+                            builder: (_) => BookingPage(
+                              hotelId: hotelId,
+                              initialRoomTypeId: _parseInt(
+                                widget.roomData['room_type_id'],
+                              ),
+                            ),
                           ),
                         );
                       },

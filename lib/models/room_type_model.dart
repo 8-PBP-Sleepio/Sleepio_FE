@@ -38,8 +38,9 @@ class RoomTypeModel {
   static int _parseInt(dynamic value) {
     if (value == null) return 0;
     if (value is int) return value;
-    if (value is String)
+    if (value is String) {
       return int.parse(double.parse(value).toStringAsFixed(0));
+    }
     if (value is double) return value.toInt();
     return 0;
   }

@@ -19,19 +19,39 @@ class HotelModel {
   });
 
   factory HotelModel.fromJson(Map<String, dynamic> json) => HotelModel(
-    id: json["id"],
-    name: json["name"],
-    description: json["description"],
-    address: json["address"],
-    city: json["city"],
-    thumbnail: json["thumbnail"],
+    id: _parseInt(json["id"]), // ← pake method parsing yang aman
+    name: _parseString(json["name"]),
+    description: _parseString(json["description"]),
+    address: _parseString(json["address"]),
+    city: _parseString(json["city"]),
+    thumbnail: _parseStringOrNull(json["thumbnail"]),
     averageRating: _parseDouble(json["average_rating"]),
   );
 
+  static int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? 0;
+    return 0;
+  }
+
   static double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
     if (value is double) return value;
     if (value is int) return value.toDouble();
-    if (value is String) return double.parse(value);
+    if (value is String) return double.tryParse(value) ?? 0.0;
     return 0.0;
+  }
+
+  static String _parseString(dynamic value) {
+    if (value == null) return '';
+    return value.toString();
+  }
+
+  static String? _parseStringOrNull(dynamic value) {
+    if (value == null) return null;
+    final str = value.toString();
+    return str.isEmpty ? null : str;
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart';
 
 import '../models/addon_model.dart';
+import '../services/auth_service.dart';
 import 'api_config.dart';
 
 class BookingClient {
@@ -28,10 +29,7 @@ class BookingClient {
 
       final response = await post(
         ApiConfig.uri('bookings'),
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-        },
+        headers: AuthService.authHeaders,
         body: json.encode(bookingData),
       );
 
