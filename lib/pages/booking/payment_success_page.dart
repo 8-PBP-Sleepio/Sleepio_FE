@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
 import '../../models/addon_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
 import 'qr_page.dart';
+import 'receipt_pdf_preview_page.dart';
 
 class PaymentSuccessPage extends StatelessWidget {
   final String bookingCode;
@@ -71,25 +71,13 @@ class PaymentSuccessPage extends StatelessWidget {
     return fallback;
   }
 
-  Future<void> _downloadReceipt(BuildContext context) async {
-    try {
-      final receiptData = _receiptData;
-      final bytes = await ReceiptPdfService.buildReceiptPdf(receiptData);
-
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: ReceiptPdfService.fileNameFor(receiptData),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Failed to create receipt: $e"),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+  void _openReceiptPreview(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReceiptPdfPreviewPage(receiptData: _receiptData),
+      ),
+    );
   }
 
   @override
@@ -205,12 +193,12 @@ class PaymentSuccessPage extends StatelessWidget {
                     ),
                   ),
 
-                  onPressed: () => _downloadReceipt(context),
+                  onPressed: () => _openReceiptPreview(context),
 
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
 
                   label: const Text(
-                    "Download PDF Receipt",
+                    "Preview PDF Receipt",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),

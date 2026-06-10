@@ -197,6 +197,58 @@ class AuthService {
     }
   }
 
+  static Future<Map<String, dynamic>> updateProfilePhoto(
+    String imagePath,
+  ) async {
+    final session = currentSession;
+    if (session == null) {
+      throw const AuthException('You are not logged in.');
+    }
+
+    try {
+      final request =
+          http.MultipartRequest('POST', ApiConfig.uri('profile/photo'))
+            ..headers.addAll({
+              'Accept': 'application/json',
+              'Authorization': session.authorizationHeader,
+            })
+            ..files.add(await http.MultipartFile.fromPath('image', imagePath));
+
+      final response = await request.send().timeout(
+        const Duration(seconds: 30),
+      );
+      final payload = _decodeBody(await response.stream.bytesToString());
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw AuthException(_messageFromPayload(payload, response.statusCode));
+      }
+
+      final data = payload['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const AuthException(
+          'Profile photo response from the server is invalid.',
+        );
+      }
+
+      _updateCurrentUser(data);
+      return data;
+    } on AuthException {
+      rethrow;
+    } on TimeoutException {
+      throw AuthException(
+        'Connection to the server timed out at $baseUrl. Check the API address or backend.',
+      );
+    } on http.ClientException {
+      throw AuthException(
+        'Unable to connect to the server. Make sure the backend is running at $baseUrl.',
+      );
+    } on FormatException {
+      throw const AuthException('Server response is not valid JSON.');
+    } catch (error) {
+      throw AuthException('Unable to upload profile photo: $error');
+    }
+  }
+
   static Future<Map<String, dynamic>> _postRegister(
     String path, {
     required Map<String, dynamic> body,
@@ -309,15 +361,17 @@ class AuthService {
   }
 
   static void _updateCurrentUser(Map<String, dynamic> user) {
-    currentSession?.user
-      ?..clear()
-      ..addAll(user);
+    currentSession?.user.addAll(user);
   }
 
   static Map<String, dynamic> _decodeResponse(http.Response response) {
-    if (response.body.isEmpty) return <String, dynamic>{};
+    return _decodeBody(response.body);
+  }
 
-    final decoded = jsonDecode(response.body);
+  static Map<String, dynamic> _decodeBody(String body) {
+    if (body.isEmpty) return <String, dynamic>{};
+
+    final decoded = jsonDecode(body);
     if (decoded is Map<String, dynamic>) return decoded;
 
     return <String, dynamic>{};
@@ -371,6 +425,18 @@ class AuthService {
     if (normalized.contains('email belum terdaftar') ||
         normalized.contains('email tidak terdaftar')) {
       return 'Email is not registered.';
+    }
+
+    if ((normalized.contains('email') &&
+            normalized.contains('already') &&
+            (normalized.contains('registered') ||
+                normalized.contains('taken') ||
+                normalized.contains('exists'))) ||
+        normalized.contains('email sudah terdaftar') ||
+        normalized.contains('email telah terdaftar') ||
+        normalized.contains('email sudah digunakan') ||
+        normalized.contains('email telah digunakan')) {
+      return 'Email is already registered.';
     }
 
     if (normalized.contains('email atau password') &&
