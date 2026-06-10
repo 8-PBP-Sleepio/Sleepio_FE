@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../services/auth_service.dart';
-import '../widgets/google_sign_in_web_button.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/google_sign_in_web_button.dart';
 import 'loading_page.dart';
 import 'register_page.dart';
 

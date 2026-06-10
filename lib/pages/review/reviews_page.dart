@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import '../client/api_config.dart';
-import '../navigation/sleepio_navigation.dart';
-import '../widgets/sleepio_bottom_navigation_bar.dart';
+import '../../client/api_config.dart';
+import '../../navigation/sleepio_navigation.dart';
+import '../../widgets/sleepio_bottom_navigation_bar.dart';
 import 'review_detail_page.dart';
 
 class ReviewsPage extends StatefulWidget {

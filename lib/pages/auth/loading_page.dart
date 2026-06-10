@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'home_page.dart';
+import '../home_page.dart';
 
 class LoadingPage extends StatefulWidget {
   const LoadingPage({

@@ -4,15 +4,15 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
-import '../client/api_config.dart';
-import '../models/hotel_model.dart';
-import '../models/facility_model.dart';
-import '../navigation/sleepio_navigation.dart';
-import '../widgets/sleepio_bottom_navigation_bar.dart';
+import '../../client/api_config.dart';
+import '../../models/hotel_model.dart';
+import '../../models/facility_model.dart';
+import '../../navigation/sleepio_navigation.dart';
+import '../../widgets/sleepio_bottom_navigation_bar.dart';
 import 'all_facilities_page.dart';
 import 'full_screen_map_page.dart';
-import 'reviews_page.dart';
-import 'booking/room_detail_page.dart';
+import '../review/reviews_page.dart';
+import '../booking/room_detail_page.dart';
 
 class HotelDetailPage extends StatefulWidget {
   const HotelDetailPage({super.key, required this.hotelId});

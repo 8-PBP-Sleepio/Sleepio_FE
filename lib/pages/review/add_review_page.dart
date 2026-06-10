@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
-import '../client/api_config.dart';
-import '../models/hotel_model.dart';
-import '../services/auth_service.dart';
+import '../../client/api_config.dart';
+import '../../models/hotel_model.dart';
+import '../../services/auth_service.dart';
 import 'camera_screen.dart';
 
 class AddReviewPage extends StatefulWidget {

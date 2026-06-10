@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../services/auth_service.dart';
-import '../services/profile_photo_cache_service.dart';
-import 'auth_start_page.dart';
-import 'camera_screen.dart';
+import '../../services/auth_service.dart';
+import '../../services/profile_photo_cache_service.dart';
+import '../auth/auth_start_page.dart';
+import '../review/camera_screen.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key, this.onBack});

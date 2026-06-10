@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../navigation/sleepio_navigation.dart';
-import '../models/facility_model.dart';
-import '../widgets/sleepio_bottom_navigation_bar.dart';
+import '../../navigation/sleepio_navigation.dart';
+import '../../models/facility_model.dart';
+import '../../widgets/sleepio_bottom_navigation_bar.dart';
 
 class AllFacilitiesPage extends StatefulWidget {
   const AllFacilitiesPage({super.key, required this.facilities});

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../../services/receipt_pdf_service.dart';
@@ -25,6 +26,8 @@ class ReceiptPdfPreviewPage extends StatelessWidget {
       ),
       body: PdfPreview(
         build: (_) => ReceiptPdfService.buildReceiptPdf(receiptData),
+        initialPageFormat: ReceiptPdfService.pageFormat,
+        pageFormats: const {'A4': PdfPageFormat.a4},
         pdfFileName: ReceiptPdfService.fileNameFor(receiptData),
         allowPrinting: true,
         allowSharing: true,

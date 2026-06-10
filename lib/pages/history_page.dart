@@ -10,7 +10,7 @@ import '../client/room_client.dart';
 import '../models/hotel_model.dart';
 import '../models/room_model.dart';
 import '../services/auth_service.dart';
-import 'add_review_page.dart';
+import 'review/add_review_page.dart';
 
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key, this.initialTab = 1});

@@ -1,8 +1,8 @@
 // lib/pages/review_detail_page.dart
 import 'package:flutter/material.dart';
 
-import '../navigation/sleepio_navigation.dart';
-import '../widgets/sleepio_bottom_navigation_bar.dart';
+import '../../navigation/sleepio_navigation.dart';
+import '../../widgets/sleepio_bottom_navigation_bar.dart';
 
 class ReviewDetailPage extends StatefulWidget {
   const ReviewDetailPage({super.key, required this.review});

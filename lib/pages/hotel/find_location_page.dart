@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
 
-import '../client/api_config.dart';
+import '../../client/api_config.dart';
 
 class FindLocationPage extends StatefulWidget {
   const FindLocationPage({super.key});

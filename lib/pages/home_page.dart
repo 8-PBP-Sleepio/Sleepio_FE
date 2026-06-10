@@ -7,10 +7,10 @@ import 'package:intl/intl.dart';
 
 import '../client/api_config.dart';
 import '../widgets/sleepio_bottom_navigation_bar.dart';
-import 'find_location_page.dart';
+import 'hotel/find_location_page.dart';
 import 'history_page.dart';
-import 'hotel_detail_page.dart';
-import 'profile_page.dart';
+import 'hotel/hotel_detail_page.dart';
+import 'profile/profile_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
