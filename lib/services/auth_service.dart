@@ -80,6 +80,14 @@ class AuthService {
   }
 
   static Future<AuthSession> loginWithGoogle({required String idToken}) {
+    return continueWithGoogle(idToken: idToken);
+  }
+
+  static Future<AuthSession> registerWithGoogle({required String idToken}) {
+    return continueWithGoogle(idToken: idToken);
+  }
+
+  static Future<AuthSession> continueWithGoogle({required String idToken}) {
     return _postAuth(
       'auth/google',
       body: {'id_token': idToken, 'device_name': 'sleepio_flutter'},

@@ -48,9 +48,11 @@ class ReceiptPdfData {
 class ReceiptPdfService {
   const ReceiptPdfService._();
 
-  static const pageFormat = PdfPageFormat.a4;
+  static const previewPageFormat = PdfPageFormat(420, 800);
+  static const printPageFormat = PdfPageFormat.a4;
   static const _headerPath = 'assets/images/sleepio_receipt_header.jpg';
   static const _primaryBlue = PdfColor(0.13, 0.33, 0.69);
+  static const _softBlue = PdfColor(0.92, 0.95, 0.99);
   static const _sectionFill = PdfColor(0.90, 0.93, 0.97);
   static const _lineColor = PdfColor(0.80, 0.85, 0.91);
 
@@ -63,45 +65,133 @@ class ReceiptPdfService {
     final pdf = pw.Document();
 
     pdf.addPage(
-      pw.MultiPage(
-        pageFormat: pageFormat,
+      pw.Page(
+        pageFormat: PdfPageFormat(420, _receiptHeight(activeAddons.length)),
         margin: pw.EdgeInsets.zero,
-        build: (context) => [
-          _brandHeader(headerImage),
-          pw.Padding(
-            padding: const pw.EdgeInsets.fromLTRB(42, 18, 42, 28),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                _hotelName(data.hotelName),
-                _divider(),
-                _receiptTitle(),
-                _divider(),
-                _bookingDetails(data),
-                pw.SizedBox(height: 8),
-                _sectionLabel('Hotel'),
-                _infoRow('Hotel Name:', data.hotelName),
-                _infoRow('Room Type:', data.roomName),
-                _infoRow('Hotel Address:', data.hotelAddress),
-                _infoRow('Check-In:', _formatDate(data.checkIn)),
-                _infoRow('Check-Out:', _formatDate(data.checkOut)),
-                _infoRow('Duration:', '${data.nights} Nights'),
-                pw.SizedBox(height: 8),
-                _sectionLabel('Price Details'),
-                _priceDetails(data, activeAddons),
-                pw.SizedBox(height: 16),
-                _qrCode(data),
-                pw.SizedBox(height: 10),
-                _divider(),
-                _footer(),
-              ],
+        build: (context) => pw.Container(
+          color: PdfColors.white,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: _receiptContent(
+              headerImage: headerImage,
+              data: data,
+              activeAddons: activeAddons,
+              headerHeight: 160,
+              horizontalPadding: 32,
+              bottomPadding: 22,
             ),
           ),
-        ],
+        ),
       ),
     );
 
     return pdf.save();
+  }
+
+  static Future<Uint8List> buildReceiptPdfForPrint(
+    PdfPageFormat format,
+    ReceiptPdfData data,
+  ) async {
+    final headerBytes = await rootBundle.load(_headerPath);
+    final headerImage = pw.MemoryImage(headerBytes.buffer.asUint8List());
+    final activeAddons = data.selectedAddons
+        .where((addon) => addon.qty > 0)
+        .toList();
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: printPageFormat,
+        margin: pw.EdgeInsets.zero,
+        build: (context) => pw.Container(
+          color: _softBlue,
+          alignment: pw.Alignment.topCenter,
+          padding: const pw.EdgeInsets.symmetric(horizontal: 54, vertical: 28),
+          child: pw.Container(
+            width: 420,
+            decoration: pw.BoxDecoration(
+              color: PdfColors.white,
+              borderRadius: pw.BorderRadius.circular(8),
+              boxShadow: [
+                pw.BoxShadow(
+                  color: PdfColors.grey400,
+                  blurRadius: 6,
+                  offset: const PdfPoint(0, 2),
+                ),
+              ],
+            ),
+            child: pw.ClipRRect(
+              horizontalRadius: 8,
+              verticalRadius: 8,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: _receiptContent(
+                  headerImage: headerImage,
+                  data: data,
+                  activeAddons: activeAddons,
+                  headerHeight: 122,
+                  horizontalPadding: 28,
+                  bottomPadding: 20,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  static double _receiptHeight(int addonCount) {
+    return 760 + (addonCount * 22);
+  }
+
+  static List<pw.Widget> _receiptContent({
+    required pw.MemoryImage headerImage,
+    required ReceiptPdfData data,
+    required List<AddonModel> activeAddons,
+    required double headerHeight,
+    required double horizontalPadding,
+    required double bottomPadding,
+  }) {
+    return [
+      _brandHeader(headerImage, height: headerHeight),
+      pw.Padding(
+        padding: pw.EdgeInsets.fromLTRB(
+          horizontalPadding,
+          14,
+          horizontalPadding,
+          bottomPadding,
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            _hotelName(data.hotelName),
+            _divider(),
+            _receiptTitle(),
+            _divider(),
+            _bookingDetails(data),
+            pw.SizedBox(height: 8),
+            _sectionLabel('Hotel'),
+            _infoRow('Hotel Name:', data.hotelName),
+            _infoRow('Room Type:', data.roomName),
+            _infoRow('Hotel Address:', data.hotelAddress),
+            _infoRow('Check-In:', _formatDate(data.checkIn)),
+            _infoRow('Check-Out:', _formatDate(data.checkOut)),
+            _infoRow('Duration:', '${data.nights} Nights'),
+            pw.SizedBox(height: 8),
+            _sectionLabel('Price Details'),
+            _priceDetails(data, activeAddons),
+            pw.SizedBox(height: 16),
+            _qrCode(data),
+            pw.SizedBox(height: 10),
+            _divider(),
+            _footer(),
+          ],
+        ),
+      ),
+    ];
   }
 
   static String fileNameFor(ReceiptPdfData data) {
@@ -113,9 +203,9 @@ class ReceiptPdfService {
     return 'sleepio_receipt_$suffix.pdf';
   }
 
-  static pw.Widget _brandHeader(pw.MemoryImage headerImage) {
+  static pw.Widget _brandHeader(pw.MemoryImage headerImage, {double? height}) {
     return pw.Container(
-      height: 185,
+      height: height ?? 160,
       decoration: pw.BoxDecoration(
         image: pw.DecorationImage(image: headerImage, fit: pw.BoxFit.cover),
       ),

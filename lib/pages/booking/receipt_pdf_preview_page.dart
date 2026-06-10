@@ -10,6 +10,20 @@ class ReceiptPdfPreviewPage extends StatelessWidget {
 
   final ReceiptPdfData receiptData;
 
+  Future<void> _printReceipt(
+    BuildContext context,
+    LayoutCallback build,
+    PdfPageFormat pageFormat,
+  ) async {
+    await Printing.layoutPdf(
+      onLayout: (format) =>
+          ReceiptPdfService.buildReceiptPdfForPrint(format, receiptData),
+      name: ReceiptPdfService.fileNameFor(receiptData),
+      format: ReceiptPdfService.printPageFormat,
+      dynamicLayout: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -26,11 +40,18 @@ class ReceiptPdfPreviewPage extends StatelessWidget {
       ),
       body: PdfPreview(
         build: (_) => ReceiptPdfService.buildReceiptPdf(receiptData),
-        initialPageFormat: ReceiptPdfService.pageFormat,
-        pageFormats: const {'A4': PdfPageFormat.a4},
+        initialPageFormat: ReceiptPdfService.previewPageFormat,
+        pageFormats: const {'Receipt': ReceiptPdfService.previewPageFormat},
         pdfFileName: ReceiptPdfService.fileNameFor(receiptData),
-        allowPrinting: true,
-        allowSharing: true,
+        allowPrinting: false,
+        allowSharing: false,
+        actions: [
+          PdfPreviewAction(
+            icon: const Icon(Icons.print),
+            onPressed: _printReceipt,
+          ),
+          PdfShareAction(filename: ReceiptPdfService.fileNameFor(receiptData)),
+        ],
         canChangePageFormat: false,
         canChangeOrientation: false,
         canDebug: false,

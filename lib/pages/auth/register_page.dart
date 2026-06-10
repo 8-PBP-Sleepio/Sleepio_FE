@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/google_sign_in_web_button.dart';
+import 'loading_page.dart';
 import 'login_page.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -15,20 +21,51 @@ class _RegisterPageState extends State<RegisterPage> {
   static const Color darkBlueTop = Color(0xFF244FA8);
   static const Color darkBlueBottom = Color(0xFF10295A);
   static const Color buttonBlue = Color(0xFF315DBB);
+  static const String _googleClientId = String.fromEnvironment(
+    'GOOGLE_CLIENT_ID',
+  );
+  static const String _googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
   static final RegExp _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   final nameC = TextEditingController();
   final emailC = TextEditingController();
   final passwordC = TextEditingController();
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleAuthSubscription;
 
   String? nameError;
   String? emailError;
   String? passwordError;
   String? registerError;
+  String? googleError;
 
   bool obscurePassword = true;
   bool registerLoading = false;
+  bool googleSignInReady = false;
+  bool googleLoading = false;
   bool showLoginSuggestion = false;
+
+  static String? get _googleOAuthClientId {
+    final clientId = _googleClientId.trim();
+    if (clientId.isNotEmpty) return clientId;
+
+    final serverClientId = _googleServerClientId.trim();
+    return serverClientId.isEmpty ? null : serverClientId;
+  }
+
+  static String? get _googleOAuthServerClientId {
+    final serverClientId = _googleServerClientId.trim();
+    if (serverClientId.isNotEmpty) return serverClientId;
+
+    final clientId = _googleClientId.trim();
+    return clientId.isEmpty ? null : clientId;
+  }
+
+  static String get _missingGoogleClientIdMessage {
+    return 'Google client ID is not configured. Run Flutter with --dart-define=GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com.';
+  }
 
   @override
   void initState() {
@@ -37,6 +74,7 @@ class _RegisterPageState extends State<RegisterPage> {
     nameC.addListener(_handleNameChanged);
     emailC.addListener(_handleEmailChanged);
     passwordC.addListener(_handlePasswordChanged);
+    unawaited(_initializeGoogleSignIn());
   }
 
   bool _isValidEmail(String email) {
@@ -49,11 +87,115 @@ class _RegisterPageState extends State<RegisterPage> {
     return null;
   }
 
+  Future<void> _initializeGoogleSignIn() async {
+    try {
+      await _googleSignIn.initialize(
+        clientId: _googleOAuthClientId,
+        serverClientId: kIsWeb ? null : _googleOAuthServerClientId,
+      );
+
+      if (kIsWeb && _googleAuthSubscription == null) {
+        _googleAuthSubscription = _googleSignIn.authenticationEvents.listen(
+          _handleGoogleAuthenticationEvent,
+          onError: _handleGoogleAuthenticationError,
+        );
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        googleSignInReady = true;
+      });
+    } on GoogleSignInException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        googleSignInReady = false;
+        googleError = _googleErrorMessage(error);
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        googleSignInReady = false;
+        googleError = 'Google sign up is not ready. Check OAuth configuration.';
+      });
+    }
+  }
+
+  Future<void> _handleGoogleAuthenticationEvent(
+    GoogleSignInAuthenticationEvent event,
+  ) async {
+    if (!kIsWeb || googleLoading) return;
+
+    final account = switch (event) {
+      GoogleSignInAuthenticationEventSignIn() => event.user,
+      GoogleSignInAuthenticationEventSignOut() => null,
+    };
+    if (account == null) return;
+
+    setState(() {
+      googleLoading = true;
+      googleError = null;
+    });
+
+    try {
+      await _completeGoogleRegister(account);
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = 'Google sign up failed. Try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          googleLoading = false;
+        });
+      }
+    }
+  }
+
+  void _handleGoogleAuthenticationError(Object error) {
+    if (!mounted) return;
+
+    setState(() {
+      googleLoading = false;
+      googleError = error is GoogleSignInException
+          ? _googleErrorMessage(error)
+          : 'Google sign up failed. Try again.';
+    });
+  }
+
+  String _googleErrorMessage(GoogleSignInException error) {
+    switch (error.code) {
+      case GoogleSignInExceptionCode.canceled:
+        return 'Google sign up was canceled. If this happened after choosing an account, check the OAuth client ID, SHA-1, and package name.';
+      case GoogleSignInExceptionCode.clientConfigurationError:
+        return 'Google sign up configuration is invalid. Check OAuth client ID, SHA-1, and package name.';
+      case GoogleSignInExceptionCode.providerConfigurationError:
+        return 'Google Play Services or provider configuration is not ready.';
+      case GoogleSignInExceptionCode.uiUnavailable:
+        return 'Google sign up UI is unavailable on this device.';
+      case GoogleSignInExceptionCode.interrupted:
+        return 'Google sign up was interrupted. Try again.';
+      default:
+        return error.description ?? 'Google sign up failed. Try again.';
+    }
+  }
+
   void _handleNameChanged() {
     final name = nameC.text.trim();
 
     setState(() {
       if (registerError != null) registerError = null;
+      if (googleError != null) googleError = null;
       if (nameError != null) {
         nameError = name.isEmpty ? 'Name is required' : null;
       }
@@ -65,6 +207,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     setState(() {
       if (registerError != null) registerError = null;
+      if (googleError != null) googleError = null;
       if (showLoginSuggestion) showLoginSuggestion = false;
 
       if (emailError != null) {
@@ -82,6 +225,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     setState(() {
       if (registerError != null) registerError = null;
+      if (googleError != null) googleError = null;
 
       if (passwordError != null) {
         passwordError = _validatePassword(password);
@@ -123,6 +267,18 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  void _goToLoading(String successMessage) {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LoadingPage(
+          showLoginSuccess: true,
+          loginSuccessMessage: successMessage,
+        ),
+      ),
+    );
+  }
+
   void _goToLoginForExistingAccount() {
     Navigator.pushReplacement(
       context,
@@ -146,7 +302,7 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> register() async {
-    if (registerLoading) return;
+    if (registerLoading || googleLoading) return;
 
     FocusScope.of(context).unfocus();
 
@@ -155,6 +311,7 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() {
       registerLoading = true;
       registerError = null;
+      googleError = null;
       showLoginSuggestion = false;
     });
 
@@ -197,8 +354,101 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  Future<void> _completeGoogleRegister(GoogleSignInAccount account) async {
+    final idToken = account.authentication.idToken;
+
+    if (idToken == null || idToken.isEmpty) {
+      throw const AuthException(
+        'Google did not return an ID token. Check the Google web client ID.',
+      );
+    }
+
+    await AuthService.registerWithGoogle(idToken: idToken);
+
+    if (!mounted) return;
+
+    _goToLoading('Google sign up successful');
+  }
+
+  Future<void> registerWithGoogle() async {
+    if (registerLoading || googleLoading) return;
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      googleLoading = true;
+      googleError = null;
+      registerError = null;
+    });
+
+    try {
+      if (!googleSignInReady) {
+        await _initializeGoogleSignIn();
+      }
+
+      if (!mounted) return;
+
+      if (kIsWeb) {
+        setState(() {
+          googleError = 'Use the Google button shown below to sign up.';
+        });
+        return;
+      }
+
+      if (_googleOAuthServerClientId == null) {
+        setState(() {
+          googleError = _missingGoogleClientIdMessage;
+        });
+        return;
+      }
+
+      if (!googleSignInReady) {
+        setState(() {
+          googleError ??=
+              'Google sign up is not ready. Check OAuth configuration.';
+        });
+        return;
+      }
+
+      if (!_googleSignIn.supportsAuthenticate()) {
+        setState(() {
+          googleError = 'Google sign up is not supported on this platform.';
+        });
+        return;
+      }
+
+      final account = await _googleSignIn.authenticate();
+      await _completeGoogleRegister(account);
+    } on GoogleSignInException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = _googleErrorMessage(error);
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        googleError = 'Google sign up failed. Try again.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          googleLoading = false;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    unawaited(_googleAuthSubscription?.cancel());
     nameC.removeListener(_handleNameChanged);
     nameC.dispose();
     emailC.removeListener(_handleEmailChanged);
@@ -213,6 +463,9 @@ class _RegisterPageState extends State<RegisterPage> {
     final emailIsValid = _isValidEmail(emailC.text.trim());
     final logoWidth = (MediaQuery.sizeOf(context).width - 76)
         .clamp(230.0, 270.0)
+        .toDouble();
+    final googleButtonWidth = (MediaQuery.sizeOf(context).width - 76)
+        .clamp(200.0, 400.0)
         .toDouble();
 
     return Scaffold(
@@ -322,7 +575,9 @@ class _RegisterPageState extends State<RegisterPage> {
                   width: double.infinity,
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: registerLoading ? null : register,
+                    onPressed: registerLoading || googleLoading
+                        ? null
+                        : register,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: buttonBlue,
                       foregroundColor: Colors.white,
@@ -365,6 +620,84 @@ class _RegisterPageState extends State<RegisterPage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Expanded(child: Divider(color: Colors.white38)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        'OR',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.75),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .4,
+                        ),
+                      ),
+                    ),
+                    const Expanded(child: Divider(color: Colors.white38)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (kIsWeb)
+                  buildGoogleSignInWebButton(
+                    minimumWidth: googleButtonWidth,
+                    isSignUp: true,
+                  )
+                else
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      onPressed: registerLoading || googleLoading
+                          ? null
+                          : registerWithGoogle,
+                      icon: googleLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: buttonBlue,
+                              ),
+                            )
+                          : const GoogleLogoMark(),
+                      label: Text(
+                        googleLoading ? 'CONNECTING...' : 'SIGN UP WITH GOOGLE',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: .3,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF1E3A5F),
+                        disabledBackgroundColor: Colors.white,
+                        disabledForegroundColor: const Color(0xFF1E3A5F),
+                        side: BorderSide.none,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (kIsWeb && googleLoading) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Connecting to server...',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (googleError != null) ...[
+                  const SizedBox(height: 8),
+                  ErrorMessageBox(message: googleError!),
                 ],
                 const SizedBox(height: 30),
               ],
@@ -460,6 +793,32 @@ class CustomInputField extends StatelessWidget {
                 : Colors.white,
             width: hasSuccess ? 1.6 : 1.4,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class GoogleLogoMark extends StatelessWidget {
+  const GoogleLogoMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFFDADCE0)),
+      ),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: Color(0xFF315DBB),
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
