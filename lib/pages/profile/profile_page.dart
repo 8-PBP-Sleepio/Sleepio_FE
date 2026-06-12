@@ -777,23 +777,6 @@ class _ProfilePageState extends State<ProfilePage> {
         .toUpperCase();
   }
 
-  void _goBack() {
-    if (isEditing) {
-      FocusScope.of(context).unfocus();
-      setState(() {
-        isEditing = false;
-        nameError = null;
-        emailError = null;
-        phoneError = null;
-        passwordError = null;
-        _syncControllers();
-      });
-      return;
-    }
-
-    widget.onBack?.call();
-  }
-
   @override
   void dispose() {
     nameC.removeListener(_handleNameChanged);
@@ -815,7 +798,7 @@ class _ProfilePageState extends State<ProfilePage> {
         bottom: false,
         child: Column(
           children: [
-            _ProfileTopBar(onBack: _goBack),
+            const _ProfileTopBar(),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -1033,28 +1016,14 @@ class _ProfilePageState extends State<ProfilePage> {
 }
 
 class _ProfileTopBar extends StatelessWidget {
-  const _ProfileTopBar({required this.onBack});
-
-  final VoidCallback onBack;
+  const _ProfileTopBar();
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: 48,
       child: NavigationToolbar(
-        leading: InkWell(
-          onTap: onBack,
-          borderRadius: BorderRadius.circular(24),
-          child: const SizedBox(
-            width: 48,
-            height: 48,
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: Color(0xFF2E3748),
-              size: 16,
-            ),
-          ),
-        ),
+        leading: const SizedBox(width: 48),
         middle: const Text(
           'Profile',
           style: TextStyle(

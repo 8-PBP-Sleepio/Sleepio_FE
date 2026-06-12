@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../theme/app_colors.dart';
+import '../../utils/location_utils.dart';
 
 class FullScreenMapPage extends StatefulWidget {
   const FullScreenMapPage({
@@ -32,7 +33,9 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
   String? _locationError;
 
   LatLng? get _hotelPoint {
-    if (widget.latitude == null || widget.longitude == null) return null;
+    if (!LocationUtils.hasValidCoordinate(widget.latitude, widget.longitude)) {
+      return null;
+    }
     return LatLng(widget.latitude!, widget.longitude!);
   }
 
@@ -170,7 +173,8 @@ class _FullScreenMapPageState extends State<FullScreenMapPage> {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          subdomains: const ['a', 'b', 'c'],
           userAgentPackageName: 'com.sleepio.fe',
         ),
         MarkerLayer(markers: markers),

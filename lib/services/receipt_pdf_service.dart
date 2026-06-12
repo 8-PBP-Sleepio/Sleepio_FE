@@ -48,7 +48,8 @@ class ReceiptPdfData {
 class ReceiptPdfService {
   const ReceiptPdfService._();
 
-  static const previewPageFormat = PdfPageFormat(420, 800);
+  static const _previewWidth = 420.0;
+  static const previewPageFormat = PdfPageFormat(_previewWidth, 822);
   static const printPageFormat = PdfPageFormat.a4;
   static const _headerPath = 'assets/images/sleepio_receipt_header.jpg';
   static const _primaryBlue = PdfColor(0.13, 0.33, 0.69);
@@ -63,10 +64,24 @@ class ReceiptPdfService {
         .where((addon) => addon.qty > 0)
         .toList();
     final pdf = pw.Document();
+    const headerHeight = 185.0;
+    const horizontalPadding = 32.0;
+    const topPadding = 14.0;
+    const bottomPadding = 22.0;
 
     pdf.addPage(
       pw.Page(
-        pageFormat: PdfPageFormat(420, _receiptHeight(activeAddons.length)),
+        pageFormat: PdfPageFormat(
+          _previewWidth,
+          _receiptHeight(
+            data,
+            activeAddons,
+            headerHeight: headerHeight,
+            horizontalPadding: horizontalPadding,
+            topPadding: topPadding,
+            bottomPadding: bottomPadding,
+          ),
+        ),
         margin: pw.EdgeInsets.zero,
         build: (context) => pw.Container(
           color: PdfColors.white,
@@ -76,9 +91,10 @@ class ReceiptPdfService {
               headerImage: headerImage,
               data: data,
               activeAddons: activeAddons,
-              headerHeight: 160,
-              horizontalPadding: 32,
-              bottomPadding: 22,
+              headerHeight: headerHeight,
+              horizontalPadding: horizontalPadding,
+              topPadding: topPadding,
+              bottomPadding: bottomPadding,
             ),
           ),
         ),
@@ -131,6 +147,7 @@ class ReceiptPdfService {
                   activeAddons: activeAddons,
                   headerHeight: 122,
                   horizontalPadding: 28,
+                  topPadding: 14,
                   bottomPadding: 20,
                 ),
               ),
@@ -143,8 +160,109 @@ class ReceiptPdfService {
     return pdf.save();
   }
 
-  static double _receiptHeight(int addonCount) {
-    return 760 + (addonCount * 22);
+  static double _receiptHeight(
+    ReceiptPdfData data,
+    List<AddonModel> activeAddons, {
+    required double headerHeight,
+    required double horizontalPadding,
+    required double topPadding,
+    required double bottomPadding,
+  }) {
+    final bodyWidth = _previewWidth - (horizontalPadding * 2);
+    final infoValueWidth = bodyWidth - 114;
+    final infoCharsPerLine = (infoValueWidth / 4.25).floor();
+    final titleCharsPerLine = ((bodyWidth - 24) / 5.3).floor();
+    final priceCharsPerLine = ((bodyWidth - 78) / 4.25).floor();
+    final bookingDate = data.bookingDate ?? DateTime.now();
+    final bookingValues = [
+      data.bookingCode,
+      _formatDate(bookingDate),
+      data.guestName,
+      data.guestEmail,
+      data.guestPhone,
+    ];
+    final hotelValues = [
+      data.hotelName,
+      data.roomName,
+      data.hotelAddress,
+      _formatDate(data.checkIn),
+      _formatDate(data.checkOut),
+      '${data.nights} Nights',
+    ];
+
+    final hotelTitleHeight =
+        18 + (_estimatedLines(data.hotelName, titleCharsPerLine) - 1) * 12;
+    final bookingDetailsHeight = _estimatedInfoRowsHeight(
+      bookingValues,
+      infoCharsPerLine,
+    );
+    final hotelDetailsHeight = _estimatedInfoRowsHeight(
+      hotelValues,
+      infoCharsPerLine,
+    );
+    final addonRowsHeight = activeAddons.fold<double>(
+      0,
+      (total, addon) =>
+          total +
+          _estimatedPriceRowHeight(
+            '${addon.title} x${addon.qty}',
+            priceCharsPerLine,
+          ),
+    );
+    final priceDetailsHeight = (3 * 16) + addonRowsHeight + 3 + 24;
+
+    final height =
+        headerHeight +
+        topPadding +
+        bottomPadding +
+        hotelTitleHeight +
+        (3 * 18.7) +
+        14 +
+        bookingDetailsHeight +
+        8 +
+        22 +
+        hotelDetailsHeight +
+        8 +
+        22 +
+        priceDetailsHeight +
+        16 +
+        110 +
+        10 +
+        18 +
+        8;
+
+    return height.ceilToDouble();
+  }
+
+  static double _estimatedInfoRowsHeight(
+    List<String> values,
+    int charsPerLine,
+  ) {
+    return values.fold<double>(
+      0,
+      (total, value) =>
+          total + 17.6 + (_estimatedLines(value, charsPerLine) - 1) * 10,
+    );
+  }
+
+  static double _estimatedPriceRowHeight(String label, int charsPerLine) {
+    return 16 + (_estimatedLines(label, charsPerLine) - 1) * 10;
+  }
+
+  static int _estimatedLines(String value, int charsPerLine) {
+    final limit = charsPerLine <= 0 ? 1 : charsPerLine;
+    final lines = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .fold<int>(1, (count, word) {
+          final extraLines = (word.length / limit).floor();
+          return count + extraLines;
+        });
+
+    final plainLength = value.trim().isEmpty ? 1 : value.trim().length;
+    final byLength = (plainLength / limit).ceil();
+    return lines > byLength ? lines : byLength;
   }
 
   static List<pw.Widget> _receiptContent({
@@ -153,6 +271,7 @@ class ReceiptPdfService {
     required List<AddonModel> activeAddons,
     required double headerHeight,
     required double horizontalPadding,
+    required double topPadding,
     required double bottomPadding,
   }) {
     return [
@@ -160,7 +279,7 @@ class ReceiptPdfService {
       pw.Padding(
         padding: pw.EdgeInsets.fromLTRB(
           horizontalPadding,
-          14,
+          topPadding,
           horizontalPadding,
           bottomPadding,
         ),

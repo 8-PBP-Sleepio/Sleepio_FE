@@ -15,7 +15,7 @@ class SleepioBottomNavigationBar extends StatelessWidget {
   static const _items = [
     _SleepioNavItem(icon: Icons.home_outlined, label: 'Home'),
     _SleepioNavItem(icon: Icons.article_outlined, label: 'My Booking'),
-    _SleepioNavItem(icon: Icons.history_rounded, label: 'History'),
+    _SleepioNavItem(icon: Icons.favorite_border, label: 'Wishlist'),
     _SleepioNavItem(icon: Icons.person_outline, label: 'Profile'),
   ];
 

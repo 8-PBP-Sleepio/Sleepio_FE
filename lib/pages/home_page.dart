@@ -11,6 +11,7 @@ import 'hotel/find_location_page.dart';
 import 'history_page.dart';
 import 'hotel/hotel_detail_page.dart';
 import 'profile/profile_page.dart';
+import 'wishlist_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -85,7 +86,7 @@ class _HomePageState extends State<HomePage> {
         children: [
           const _HomeTabContent(),
           const HistoryPage(initialTab: 0),
-          const HistoryPage(initialTab: 1),
+          const WishlistPage(),
           const ProfilePage(),
         ],
       ),
@@ -119,6 +120,9 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   String _displayCountry = "Indonesia";
   double? _currentLat;
   double? _currentLng;
+  double _minRating = 0;
+  double? _maxPrice;
+  String _sortMode = 'recommended';
 
   @override
   void initState() {
@@ -161,13 +165,15 @@ class _HomeTabContentState extends State<_HomeTabContent> {
               .toList();
           final lowestRoomPrices = await _fetchLowestRoomPricesByHotel();
 
-          return hotels
+          final pricedHotels = hotels
               .map(
                 (hotel) => hotel.copyWith(
                   price: lowestRoomPrices[hotel.id] ?? hotel.price,
                 ),
               )
               .toList();
+
+          return _applyHotelFilters(pricedHotels);
         } else {
           throw Exception(
             jsonResponse['message'] ?? 'Format data tidak sesuai',
@@ -235,6 +241,47 @@ class _HomeTabContentState extends State<_HomeTabContent> {
     return double.tryParse(value.toString()) ?? 0;
   }
 
+  List<HotelModel> _applyHotelFilters(Iterable<HotelModel> hotels) {
+    final filtered = hotels.where((hotel) {
+      final matchesRating = hotel.rating >= _minRating;
+      final matchesPrice =
+          _maxPrice == null || (hotel.price > 0 && hotel.price <= _maxPrice!);
+      return matchesRating && matchesPrice;
+    }).toList();
+
+    switch (_sortMode) {
+      case 'rating':
+        filtered.sort((a, b) => b.rating.compareTo(a.rating));
+        break;
+      case 'lowest_price':
+        filtered.sort((a, b) {
+          final aPrice = a.price <= 0 ? double.infinity : a.price;
+          final bPrice = b.price <= 0 ? double.infinity : b.price;
+          return aPrice.compareTo(bPrice);
+        });
+        break;
+      default:
+        break;
+    }
+
+    return filtered;
+  }
+
+  bool get _hasHotelFilters {
+    return _minRating > 0 || _maxPrice != null || _sortMode != 'recommended';
+  }
+
+  void _refreshHotels() {
+    setState(() {
+      _hotelsFuture = _fetchHotels(
+        query: _searchController.text,
+        city: _displayCity == "Jakarta" && _currentLat == null
+            ? ''
+            : _displayCity,
+      );
+    });
+  }
+
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 500), () {
@@ -249,19 +296,186 @@ class _HomeTabContentState extends State<_HomeTabContent> {
     });
   }
 
+  Future<void> _openFilterSheet() async {
+    var tempMinRating = _minRating;
+    var tempMaxPrice = _maxPrice;
+    var tempSortMode = _sortMode;
+
+    final applied = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Filter Hotel',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const _FilterLabel('Minimum Rating'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _FilterChip(
+                          label: 'Any',
+                          selected: tempMinRating == 0,
+                          onSelected: () =>
+                              setSheetState(() => tempMinRating = 0),
+                        ),
+                        _FilterChip(
+                          label: '4.0+',
+                          selected: tempMinRating == 4,
+                          onSelected: () =>
+                              setSheetState(() => tempMinRating = 4),
+                        ),
+                        _FilterChip(
+                          label: '4.5+',
+                          selected: tempMinRating == 4.5,
+                          onSelected: () =>
+                              setSheetState(() => tempMinRating = 4.5),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const _FilterLabel('Max Price'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _FilterChip(
+                          label: 'Any',
+                          selected: tempMaxPrice == null,
+                          onSelected: () =>
+                              setSheetState(() => tempMaxPrice = null),
+                        ),
+                        _FilterChip(
+                          label: '<= Rp 500k',
+                          selected: tempMaxPrice == 500000,
+                          onSelected: () =>
+                              setSheetState(() => tempMaxPrice = 500000),
+                        ),
+                        _FilterChip(
+                          label: '<= Rp 1jt',
+                          selected: tempMaxPrice == 1000000,
+                          onSelected: () =>
+                              setSheetState(() => tempMaxPrice = 1000000),
+                        ),
+                        _FilterChip(
+                          label: '<= Rp 2jt',
+                          selected: tempMaxPrice == 2000000,
+                          onSelected: () =>
+                              setSheetState(() => tempMaxPrice = 2000000),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const _FilterLabel('Sort By'),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _FilterChip(
+                          label: 'Recommended',
+                          selected: tempSortMode == 'recommended',
+                          onSelected: () =>
+                              setSheetState(() => tempSortMode = 'recommended'),
+                        ),
+                        _FilterChip(
+                          label: 'Top Rating',
+                          selected: tempSortMode == 'rating',
+                          onSelected: () =>
+                              setSheetState(() => tempSortMode = 'rating'),
+                        ),
+                        _FilterChip(
+                          label: 'Lowest Price',
+                          selected: tempSortMode == 'lowest_price',
+                          onSelected: () => setSheetState(
+                            () => tempSortMode = 'lowest_price',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              setSheetState(() {
+                                tempMinRating = 0;
+                                tempMaxPrice = null;
+                                tempSortMode = 'recommended';
+                              });
+                            },
+                            child: const Text('Clear'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF315DBB),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              _minRating = tempMinRating;
+                              _maxPrice = tempMaxPrice;
+                              _sortMode = tempSortMode;
+                              Navigator.pop(context, true);
+                            },
+                            child: const Text('Apply'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (applied == true) _refreshHotels();
+  }
+
+  void _openAllHotels(List<HotelModel> hotels) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _AllHotelsPage(hotels: hotels)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: () async {
-          setState(() {
-            _hotelsFuture = _fetchHotels(
-              query: _searchController.text,
-              city: _displayCity == "Jakarta" && _currentLat == null
-                  ? ''
-                  : _displayCity,
-            );
-          });
+          _refreshHotels();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -379,16 +593,24 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE9EEFA),
+                      Material(
+                        color: _hasHotelFilters
+                            ? const Color(0xFF315DBB)
+                            : const Color(0xFFE9EEFA),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.tune,
-                          color: Color(0xFF315DBB),
-                          size: 24,
+                          onTap: _openFilterSheet,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Icon(
+                              Icons.tune,
+                              color: _hasHotelFilters
+                                  ? Colors.white
+                                  : const Color(0xFF315DBB),
+                              size: 24,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -436,7 +658,10 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (popularHotels.isNotEmpty) ...[
-                          const _SectionHeader(title: "Most Popular"),
+                          _SectionHeader(
+                            title: "Most Popular",
+                            onSeeAll: () => _openAllHotels(hotels),
+                          ),
                           const SizedBox(height: 12),
                           SizedBox(
                             height: 240,
@@ -458,7 +683,10 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                         ],
 
                         if (nearbyHotels.isNotEmpty) ...[
-                          const _SectionHeader(title: "Nearby Hotel"),
+                          _SectionHeader(
+                            title: "Nearby Hotel",
+                            onSeeAll: () => _openAllHotels(hotels),
+                          ),
                           const SizedBox(height: 12),
                           ListView.builder(
                             itemCount: nearbyHotels.length,
@@ -481,9 +709,93 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   }
 }
 
+class _FilterLabel extends StatelessWidget {
+  const _FilterLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      selectedColor: const Color(0xFFE3EBFF),
+      labelStyle: TextStyle(
+        color: selected ? const Color(0xFF315DBB) : Colors.black87,
+        fontWeight: FontWeight.w700,
+        fontSize: 12,
+      ),
+      side: BorderSide(
+        color: selected ? const Color(0xFF315DBB) : Colors.grey.shade300,
+      ),
+    );
+  }
+}
+
+class _AllHotelsPage extends StatelessWidget {
+  const _AllHotelsPage({required this.hotels});
+
+  final List<HotelModel> hotels;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F4F6),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF3F4F6),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'All Hotels',
+          style: TextStyle(
+            color: Colors.black,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: ListView.builder(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        itemCount: hotels.length,
+        itemBuilder: (context, index) => _NearbyHotelCard(hotel: hotels[index]),
+      ),
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
   final String title;
-  const _SectionHeader({required this.title});
+  final VoidCallback onSeeAll;
+
+  const _SectionHeader({required this.title, required this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
@@ -500,12 +812,17 @@ class _SectionHeader extends StatelessWidget {
               color: Color(0xFF1E1E1E),
             ),
           ),
-          const Text(
-            "See All",
-            style: TextStyle(
-              color: Color(0xFF315DBB),
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
+          TextButton(
+            onPressed: onSeeAll,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF315DBB),
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(58, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              "See All",
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
         ],

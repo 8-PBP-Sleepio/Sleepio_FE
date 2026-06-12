@@ -13,7 +13,13 @@ import 'camera_screen.dart';
 
 class AddReviewPage extends StatefulWidget {
   final HotelModel hotel;
-  const AddReviewPage({super.key, required this.hotel});
+  final int bookingId;
+
+  const AddReviewPage({
+    super.key,
+    required this.hotel,
+    required this.bookingId,
+  });
 
   @override
   State<AddReviewPage> createState() => _AddReviewPageState();
@@ -272,7 +278,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
           if (AuthService.currentSession != null)
             'Authorization': AuthService.currentSession!.authorizationHeader,
         })
-        ..fields['hotel_id'] = widget.hotel.id.toString()
+        ..fields['booking_id'] = widget.bookingId.toString()
         ..fields['rating'] = _rating.toString()
         ..fields['comment'] = _commentController.text.trim();
 

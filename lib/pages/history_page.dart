@@ -3,13 +3,19 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../client/api_config.dart';
 import '../client/hotel_client.dart';
 import '../client/room_client.dart';
+import '../models/addon_model.dart';
 import '../models/hotel_model.dart';
 import '../models/room_model.dart';
 import '../services/auth_service.dart';
+import '../services/receipt_pdf_service.dart';
+import '../utils/booking_status_utils.dart';
+import 'booking/qr_page.dart';
+import 'booking/receipt_pdf_preview_page.dart';
 import 'review/add_review_page.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -24,21 +30,11 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   static const Color buttonBlue = Color(0xFF315DBB);
   late Future<List<_BookingHistoryItem>> _historyFuture;
-  late int _selectedTab;
 
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTab == 0 ? 0 : 1;
     _historyFuture = _fetchBookings();
-  }
-
-  @override
-  void didUpdateWidget(covariant HistoryPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTab != widget.initialTab) {
-      _selectedTab = widget.initialTab == 0 ? 0 : 1;
-    }
   }
 
   Future<void> _refreshHistory() async {
@@ -51,7 +47,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   Future<List<_BookingHistoryItem>> _fetchBookings() async {
     final response = await http
-        .get(ApiConfig.uri('bookings'), headers: AuthService.authHeaders)
+        .get(ApiConfig.uri('my-bookings'), headers: AuthService.authHeaders)
         .timeout(const Duration(seconds: 15));
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -180,7 +176,7 @@ class _HistoryPageState extends State<HistoryPage> {
       // Fall back to a generic status message below.
     }
 
-    return 'Failed to load booking history (${response.statusCode}).';
+    return 'Failed to load bookings (${response.statusCode}).';
   }
 
   @override
@@ -221,32 +217,15 @@ class _HistoryPageState extends State<HistoryPage> {
           }
 
           final bookings = snapshot.data ?? const <_BookingHistoryItem>[];
-          final visibleBookings = _selectedTab == 0
-              ? bookings.where((item) => !item.isCompleted).toList()
-              : bookings.where((item) => item.isCompleted).toList();
+          final visibleBookings = bookings;
 
           return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: _HistorySegmentedControl(
-                  selectedIndex: _selectedTab,
-                  onChanged: (index) {
-                    setState(() {
-                      _selectedTab = index;
-                    });
-                  },
-                ),
-              ),
               Expanded(
                 child: visibleBookings.isEmpty
                     ? _HistoryMessage(
-                        icon: _selectedTab == 0
-                            ? Icons.event_available_outlined
-                            : Icons.history_rounded,
-                        message: _selectedTab == 0
-                            ? 'No active bookings yet.'
-                            : 'No completed booking history yet.',
+                        icon: Icons.event_available_outlined,
+                        message: 'No bookings yet.',
                         actionLabel: 'Refresh',
                         onAction: _refreshHistory,
                       )
@@ -258,7 +237,8 @@ class _HistoryPageState extends State<HistoryPage> {
                           itemBuilder: (context, index) {
                             return _HistoryCard(
                               item: visibleBookings[index],
-                              showReviewButton: _selectedTab == 1,
+                              showReviewButton:
+                                  visibleBookings[index].canReview,
                               onReviewSubmitted: _refreshHistory,
                             );
                           },
@@ -276,10 +256,18 @@ class _HistoryPageState extends State<HistoryPage> {
 class _BookingHistoryItem {
   const _BookingHistoryItem({
     required this.id,
+    required this.bookingCode,
     required this.hotel,
     required this.roomName,
     required this.statusLabel,
-    required this.isCompleted,
+    required this.canReview,
+    required this.nights,
+    required this.roomPrice,
+    required this.addonPrice,
+    required this.adminFee,
+    required this.totalPrice,
+    required this.selectedAddons,
+    required this.paymentMethod,
     this.checkIn,
     this.checkOut,
     this.createdAt,
@@ -287,14 +275,68 @@ class _BookingHistoryItem {
   });
 
   final int id;
+  final String bookingCode;
   final HotelModel hotel;
   final String roomName;
   final String statusLabel;
-  final bool isCompleted;
+  final bool canReview;
+  final int nights;
+  final int roomPrice;
+  final int addonPrice;
+  final int adminFee;
+  final int totalPrice;
+  final List<AddonModel> selectedAddons;
+  final String paymentMethod;
   final DateTime? checkIn;
   final DateTime? checkOut;
   final DateTime? createdAt;
   final _ReviewSummary? review;
+
+  bool get hasBookingDocument => bookingCode.trim().isNotEmpty;
+
+  DateTime get receiptCheckIn => checkIn ?? createdAt ?? DateTime.now();
+
+  DateTime get receiptCheckOut {
+    if (checkOut != null) return checkOut!;
+    final fallbackNights = nights > 0 ? nights : 1;
+    return receiptCheckIn.add(Duration(days: fallbackNights));
+  }
+
+  int get receiptNights {
+    if (nights > 0) return nights;
+
+    if (checkIn == null || checkOut == null) return 1;
+
+    final diff = checkOut!.difference(checkIn!).inDays;
+    return diff > 0 ? diff : 1;
+  }
+
+  String get hotelAddress {
+    return [
+      hotel.address,
+      hotel.city,
+    ].where((value) => value.trim().isNotEmpty).join(', ');
+  }
+
+  ReceiptPdfData get receiptData => ReceiptPdfData(
+    bookingCode: bookingCode,
+    hotelName: hotel.name,
+    hotelAddress: hotelAddress,
+    roomName: roomName,
+    nights: receiptNights,
+    roomPrice: roomPrice,
+    adminFee: adminFee,
+    addonPrice: addonPrice,
+    totalPrice: totalPrice,
+    checkIn: receiptCheckIn,
+    checkOut: receiptCheckOut,
+    selectedAddons: selectedAddons,
+    bookingDate: createdAt,
+    guestName: _currentUserValue(const ['name', 'username'], '-'),
+    guestEmail: _currentUserValue(const ['email'], '-'),
+    guestPhone: _currentUserValue(const ['phone', 'phone_number', 'no_hp'], '-'),
+    paymentMethod: paymentMethod,
+  );
 
   factory _BookingHistoryItem.fromBooking(
     Map<String, dynamic> booking,
@@ -305,6 +347,20 @@ class _BookingHistoryItem {
     final payment = _map(booking['payment']);
     final checkIn = _parseDate(booking['check_in']);
     final checkOut = _parseDate(booking['check_out']);
+    final selectedAddons = _bookingAddons(booking);
+    final addonPrice = _moneyValue(
+      booking['addon_price'] ?? booking['addons_total'],
+      fallback: selectedAddons.fold<int>(
+        0,
+        (total, addon) => total + (addon.price * addon.qty),
+      ),
+    );
+    final adminFee = _moneyValue(booking['admin_fee']);
+    final totalPrice = _moneyValue(booking['total_price']);
+    final roomSubtotal = _moneyValue(booking['subtotal']);
+    final roomPrice = roomSubtotal > 0
+        ? roomSubtotal
+        : _nonNegative(totalPrice - addonPrice - adminFee);
     final status = _firstText([
       booking['status'],
       booking['booking_status'],
@@ -314,48 +370,35 @@ class _BookingHistoryItem {
 
     return _BookingHistoryItem(
       id: _intValue(booking['id']),
+      bookingCode: _firstText([
+        booking['booking_code'],
+        booking['order_number'],
+        booking['code'],
+      ], fallback: 'BOOK-${_intValue(booking['id'])}'),
       hotel: hotel,
       roomName: _firstText([
-        room?['title'],
         roomType?['name'],
+        room?['title'],
         booking['room_name'],
       ], fallback: 'Room'),
       statusLabel: status.isEmpty ? 'Booked' : _titleCase(status),
-      isCompleted: _isCompletedBooking(status, checkOut),
+      canReview: BookingStatusUtils.canReview(status),
+      nights: _nightsValue(booking, checkIn, checkOut),
+      roomPrice: roomPrice,
+      addonPrice: addonPrice,
+      adminFee: adminFee,
+      totalPrice: totalPrice > 0 ? totalPrice : roomPrice + addonPrice + adminFee,
+      selectedAddons: selectedAddons,
+      paymentMethod: _firstText([
+        payment?['payment_method'],
+        booking['payment_method'],
+        payment?['method'],
+      ], fallback: status.isEmpty ? 'Paid' : _titleCase(status)),
       checkIn: checkIn,
       checkOut: checkOut,
       createdAt: _parseDate(booking['created_at']),
       review: _ReviewSummary.fromBooking(booking),
     );
-  }
-
-  static bool _isCompletedBooking(String status, DateTime? checkOut) {
-    final normalized = status.toLowerCase();
-    const doneStatuses = {
-      'completed',
-      'complete',
-      'done',
-      'finished',
-      'paid',
-      'success',
-      'successful',
-      'confirmed',
-    };
-
-    if (doneStatuses.contains(normalized)) return true;
-
-    if (checkOut != null) {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final checkOutDate = DateTime(
-        checkOut.year,
-        checkOut.month,
-        checkOut.day,
-      );
-      return checkOutDate.isBefore(today);
-    }
-
-    return false;
   }
 }
 
@@ -401,83 +444,6 @@ class _ReviewSummary {
   }
 
   bool get hasContent => comment.isNotEmpty || images.isNotEmpty || rating > 0;
-}
-
-class _HistorySegmentedControl extends StatelessWidget {
-  const _HistorySegmentedControl({
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE6ECF7),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        children: [
-          _SegmentButton(
-            label: 'Active Bookings',
-            isSelected: selectedIndex == 0,
-            onTap: () => onChanged(0),
-          ),
-          _SegmentButton(
-            label: 'Booking History',
-            isSelected: selectedIndex == 1,
-            onTap: () => onChanged(1),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentButton extends StatelessWidget {
-  const _SegmentButton({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(5),
-        onTap: onTap,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? _HistoryPageState.buttonBlue
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(5),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: isSelected ? Colors.white : _HistoryPageState.buttonBlue,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _HistoryMessage extends StatelessWidget {
@@ -535,6 +501,38 @@ class _HistoryCard extends StatelessWidget {
   final bool showReviewButton;
   final Future<void> Function() onReviewSubmitted;
 
+  void _openQr(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QrPage(
+          bookingCode: item.bookingCode,
+          hotelName: item.hotel.name,
+          hotelAddress: item.hotelAddress,
+          roomName: item.roomName,
+          nights: item.receiptNights,
+          roomPrice: item.roomPrice,
+          addonPrice: item.addonPrice,
+          adminFee: item.adminFee,
+          totalPrice: item.totalPrice,
+          checkIn: item.receiptCheckIn,
+          checkOut: item.receiptCheckOut,
+          selectedAddons: item.selectedAddons,
+          paymentMethod: item.paymentMethod,
+        ),
+      ),
+    );
+  }
+
+  void _openPdf(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReceiptPdfPreviewPage(receiptData: item.receiptData),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -556,7 +554,8 @@ class _HistoryCard extends StatelessWidget {
               _HotelImage(url: item.hotel.thumbnail),
               const SizedBox(width: 10),
               Expanded(child: _HotelBookingInfo(item: item)),
-              if (showReviewButton)
+              if (showReviewButton &&
+                  (item.review == null || !item.review!.hasContent))
                 SizedBox(
                   height: 28,
                   child: ElevatedButton(
@@ -573,8 +572,10 @@ class _HistoryCard extends StatelessWidget {
                       final submitted = await Navigator.push<bool>(
                         context,
                         MaterialPageRoute(
-                          builder: (context) =>
-                              AddReviewPage(hotel: item.hotel),
+                          builder: (context) => AddReviewPage(
+                            hotel: item.hotel,
+                            bookingId: item.id,
+                          ),
                         ),
                       );
                       if (submitted == true) await onReviewSubmitted();
@@ -590,11 +591,66 @@ class _HistoryCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (item.hasBookingDocument) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _BookingActionButton(
+                    icon: Icons.qr_code_2_rounded,
+                    label: 'QR',
+                    onPressed: () => _openQr(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _BookingActionButton(
+                    icon: Icons.picture_as_pdf_outlined,
+                    label: 'PDF',
+                    onPressed: () => _openPdf(context),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (item.review != null && item.review!.hasContent) ...[
             const SizedBox(height: 10),
             _ReviewBlock(review: item.review!),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _BookingActionButton extends StatelessWidget {
+  const _BookingActionButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 34,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 16),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _HistoryPageState.buttonBlue,
+          side: const BorderSide(color: _HistoryPageState.buttonBlue),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+        ),
       ),
     );
   }
@@ -846,6 +902,45 @@ int _intValue(dynamic value) {
   return int.tryParse(value.toString()) ?? 0;
 }
 
+int _moneyValue(dynamic value, {int fallback = 0}) {
+  if (value == null) return fallback;
+  if (value is int) return value;
+  if (value is double) return value.round();
+
+  final parsed = _parseMoneyString(value.toString());
+  return parsed ?? fallback;
+}
+
+int? _parseMoneyString(String value) {
+  var clean = value.trim().replaceAll(RegExp(r'[^0-9,.\-]'), '');
+  if (clean.isEmpty) return null;
+
+  final dotCount = '.'.allMatches(clean).length;
+  final commaCount = ','.allMatches(clean).length;
+
+  if (dotCount > 0 && commaCount > 0) {
+    final lastDot = clean.lastIndexOf('.');
+    final lastComma = clean.lastIndexOf(',');
+    clean = lastComma > lastDot
+        ? clean.replaceAll('.', '').replaceAll(',', '.')
+        : clean.replaceAll(',', '');
+  } else if (dotCount > 1) {
+    clean = clean.replaceAll('.', '');
+  } else if (commaCount > 1) {
+    clean = clean.replaceAll(',', '');
+  } else if (dotCount == 1) {
+    final fraction = clean.substring(clean.lastIndexOf('.') + 1);
+    if (fraction.length == 3) clean = clean.replaceAll('.', '');
+  } else if (commaCount == 1) {
+    final fraction = clean.substring(clean.lastIndexOf(',') + 1);
+    clean = fraction.length == 3
+        ? clean.replaceAll(',', '')
+        : clean.replaceAll(',', '.');
+  }
+
+  return double.tryParse(clean)?.round();
+}
+
 double _doubleValue(dynamic value) {
   if (value == null) return 0;
   if (value is double) return value;
@@ -853,10 +948,93 @@ double _doubleValue(dynamic value) {
   return double.tryParse(value.toString()) ?? 0;
 }
 
+int _nonNegative(int value) => value < 0 ? 0 : value;
+
+int _nightsValue(
+  Map<String, dynamic> booking,
+  DateTime? checkIn,
+  DateTime? checkOut,
+) {
+  final direct = _intValue(
+    booking['total_night'] ?? booking['nights'] ?? booking['duration_nights'],
+  );
+  if (direct > 0) return direct;
+
+  if (checkIn != null && checkOut != null) {
+    final diff = checkOut.difference(checkIn).inDays;
+    if (diff > 0) return diff;
+  }
+
+  return 1;
+}
+
 DateTime? _parseDate(dynamic value) {
   final text = value?.toString();
   if (text == null || text.isEmpty) return null;
   return DateTime.tryParse(text);
+}
+
+List<AddonModel> _bookingAddons(Map<String, dynamic> booking) {
+  final rawAddons = _firstList([
+    booking['booking_addons'],
+    booking['bookingAddons'],
+    booking['addons'],
+  ]);
+
+  return rawAddons
+      .map(_addonFromRaw)
+      .whereType<AddonModel>()
+      .where((addon) => addon.qty > 0)
+      .toList();
+}
+
+List<dynamic> _firstList(List<dynamic> values) {
+  for (final value in values) {
+    final list = _list(value);
+    if (list.isNotEmpty) return list;
+  }
+
+  return const [];
+}
+
+AddonModel? _addonFromRaw(dynamic value) {
+  final item = _map(value);
+  if (item == null) return null;
+
+  final addon = _map(item['addon']);
+  final qty = _intValue(item['qty'] ?? item['quantity']);
+  final subtotal = _moneyValue(item['subtotal'] ?? item['total']);
+  final unitPrice = _moneyValue(
+    addon?['price'] ?? item['price'],
+    fallback: qty > 0 ? (subtotal / qty).round() : subtotal,
+  );
+  final effectiveQty = qty > 0 ? qty : (subtotal > 0 ? 1 : 0);
+  if (effectiveQty <= 0) return null;
+
+  return AddonModel(
+    id: _intValue(item['addon_id'] ?? addon?['id'] ?? item['id']),
+    title: _firstText([
+      item['name'],
+      item['addon_name'],
+      item['title'],
+      addon?['name'],
+      addon?['title'],
+    ], fallback: 'Addon'),
+    price: unitPrice,
+    qty: effectiveQty,
+  );
+}
+
+String _currentUserValue(List<String> keys, String fallback) {
+  final user = AuthService.currentSession?.user;
+  if (user == null) return fallback;
+
+  for (final key in keys) {
+    final value = user[key]?.toString().trim();
+    if (value != null && value.isNotEmpty) return value;
+  }
+
+  return fallback;
 }
 
 List<String> _reviewImages(Map<String, dynamic> review) {

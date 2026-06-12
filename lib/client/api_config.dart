@@ -2,7 +2,7 @@ class ApiConfig {
   const ApiConfig._();
 
   static const String _defaultScheme = 'http';
-  static const String _defaultHost = '192.168.1.101';
+  static const String _defaultHost = '10.32.245.103';
   static const String _defaultPort = '8000';
   static const String _defaultPath = 'api';
 

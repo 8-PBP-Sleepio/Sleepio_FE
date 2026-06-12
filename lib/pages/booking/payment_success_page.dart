@@ -81,10 +81,10 @@ class PaymentSuccessPage extends StatelessWidget {
     );
   }
 
-  void _goToHistory(BuildContext context) {
+  void _goToMyBooking(BuildContext context) {
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const HomePage(initialIndex: 2)),
+      MaterialPageRoute(builder: (_) => const HomePage(initialIndex: 1)),
       (route) => false,
     );
   }
@@ -219,9 +219,9 @@ class PaymentSuccessPage extends StatelessWidget {
                 width: double.infinity,
                 height: 44,
                 child: TextButton(
-                  onPressed: () => _goToHistory(context),
+                  onPressed: () => _goToMyBooking(context),
                   child: const Text(
-                    "Back to Booking History",
+                    "Back to My Booking",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),

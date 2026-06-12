@@ -1,7 +1,10 @@
-// lib/pages/review_detail_page.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../client/review_interaction_client.dart';
 import '../../navigation/sleepio_navigation.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/sleepio_bottom_navigation_bar.dart';
 
 class ReviewDetailPage extends StatefulWidget {
@@ -20,6 +23,18 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   static const Color orangeColor = Color(0xFFE8650A);
 
   final TextEditingController _commentController = TextEditingController();
+  late Map<String, dynamic> _review;
+  bool _isRefreshing = false;
+  bool _isLikeBusy = false;
+  bool _isCommenting = false;
+  String? _commentError;
+
+  @override
+  void initState() {
+    super.initState();
+    _review = Map<String, dynamic>.from(widget.review);
+    unawaited(_refreshReview());
+  }
 
   @override
   void dispose() {
@@ -50,7 +65,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   }
 
   List<Map<String, dynamic>> _readComments(Map<String, dynamic> review) {
-    final rawComments = review['comments'];
+    final rawComments = review['comments'] ?? review['review_comments'];
     if (rawComments is! List<dynamic>) return const [];
 
     return rawComments
@@ -66,6 +81,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                 comment['name']?.toString() ??
                 user?['name']?.toString() ??
                 'User',
+            'profilePhoto': user?['profile_photo']?.toString() ?? '',
             'date': _formatTimeAgo(comment['created_at']?.toString() ?? ''),
             'comment':
                 comment['comment']?.toString() ??
@@ -79,9 +95,113 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
         .toList();
   }
 
+  int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
+  bool _parseBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is int) return value == 1;
+    final normalized = value?.toString().toLowerCase().trim();
+    return normalized == 'true' || normalized == '1';
+  }
+
+  int get _reviewId => _parseInt(_review['id']);
+
+  Future<void> _refreshReview() async {
+    final reviewId = _reviewId;
+    if (reviewId == 0 || _isRefreshing) return;
+
+    setState(() => _isRefreshing = true);
+    try {
+      final review = await ReviewInteractionClient.getReview(reviewId);
+      if (!mounted) return;
+      setState(() {
+        _review = review;
+        _commentError = null;
+      });
+    } catch (_) {
+      // Keep the initially passed review visible when refresh fails.
+    } finally {
+      if (mounted) setState(() => _isRefreshing = false);
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    final reviewId = _reviewId;
+    if (reviewId == 0 || _isLikeBusy) return;
+
+    if (AuthService.currentSession == null) {
+      _showMessage('Please login first to like a review.');
+      return;
+    }
+
+    setState(() => _isLikeBusy = true);
+    try {
+      final review = await ReviewInteractionClient.toggleLike(reviewId);
+      if (!mounted) return;
+      setState(() => _review = review);
+    } catch (error) {
+      if (mounted) {
+        _showMessage(error.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _isLikeBusy = false);
+    }
+  }
+
+  Future<void> _submitComment() async {
+    final reviewId = _reviewId;
+    final text = _commentController.text.trim();
+    if (reviewId == 0 || _isCommenting) return;
+
+    if (AuthService.currentSession == null) {
+      setState(() => _commentError = 'Please login first to comment.');
+      return;
+    }
+
+    if (text.isEmpty) {
+      setState(() => _commentError = 'Comment cannot be empty.');
+      return;
+    }
+
+    setState(() {
+      _isCommenting = true;
+      _commentError = null;
+    });
+
+    try {
+      final review = await ReviewInteractionClient.postComment(
+        reviewId: reviewId,
+        comment: text,
+      );
+      if (!mounted) return;
+      setState(() => _review = review);
+      _commentController.clear();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _commentError = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _isCommenting = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final review = widget.review;
+    final review = _review;
     final user = review['user'] as Map<String, dynamic>?;
     final name = user?['name'] ?? 'User';
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
@@ -89,6 +209,11 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     final profilePhoto = user?['profile_photo'] as String?;
     final reviewImages = review['review_images'] as List<dynamic>? ?? [];
     final comments = _readComments(review);
+    final likesCount = _parseInt(review['likes_count']);
+    final commentsCount = _parseInt(
+      review['comments_count'] ?? comments.length,
+    );
+    final isLiked = _parseBool(review['is_liked']);
     final createdAt = review['created_at'] as String? ?? '';
     final timeAgo = _formatTimeAgo(createdAt);
 
@@ -201,6 +326,62 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                     const SizedBox(height: 12),
                     _buildPhotoGallery(reviewImages),
                   ],
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: _toggleLike,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              _isLikeBusy
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      isLiked
+                                          ? Icons.thumb_up
+                                          : Icons.thumb_up_outlined,
+                                      size: 20,
+                                      color: isLiked ? primaryBlue : textGrey,
+                                    ),
+                              const SizedBox(width: 6),
+                              Text(
+                                '$likesCount likes',
+                                style: TextStyle(
+                                  color: isLiked ? primaryBlue : textDark,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 22),
+                      const Icon(
+                        Icons.chat_bubble_outline,
+                        size: 20,
+                        color: textGrey,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$commentsCount Comment',
+                        style: const TextStyle(
+                          color: textDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                   if (comments.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     const Divider(),
@@ -217,6 +398,11 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                     ...comments.map((c) => _buildCommentItem(c)),
                     const SizedBox(height: 16),
                   ],
+                  if (_isRefreshing)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
                 ],
               ),
             ),
@@ -337,6 +523,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
 
   Widget _buildCommentItem(Map<String, dynamic> comment) {
     final isManagement = comment['isManagement'] as bool;
+    final profilePhoto = comment['profilePhoto'] as String? ?? '';
 
     if (isManagement) {
       return Container(
@@ -413,13 +600,20 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: Colors.grey[200],
-                    child: Text(
-                      (comment['name'] as String).substring(0, 1).toUpperCase(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: primaryBlue,
-                      ),
-                    ),
+                    backgroundImage: profilePhoto.isNotEmpty
+                        ? NetworkImage(profilePhoto)
+                        : null,
+                    child: profilePhoto.isEmpty
+                        ? Text(
+                            (comment['name'] as String)
+                                .substring(0, 1)
+                                .toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: primaryBlue,
+                            ),
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -482,43 +676,67 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: TextField(
-                controller: _commentController,
-                decoration: const InputDecoration(
-                  hintText: 'Tulis komentar...',
-                  hintStyle: TextStyle(color: textGrey, fontSize: 13),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12),
+          if (_commentError != null) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _commentError!,
+                style: const TextStyle(
+                  color: Color(0xFFFF3B3B),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
-                style: const TextStyle(fontSize: 13, color: textDark),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () {
-              if (_commentController.text.trim().isNotEmpty) {
-                _commentController.clear();
-              }
-            },
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: primaryBlue,
-                shape: BoxShape.circle,
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F5F5),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: TextField(
+                    controller: _commentController,
+                    enabled: !_isCommenting,
+                    decoration: const InputDecoration(
+                      hintText: 'Tulis komentar...',
+                      hintStyle: TextStyle(color: textGrey, fontSize: 13),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    style: const TextStyle(fontSize: 13, color: textDark),
+                  ),
+                ),
               ),
-              child: const Icon(Icons.send, color: Colors.white, size: 18),
-            ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: _isCommenting ? null : _submitComment,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: primaryBlue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: _isCommenting
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.send, color: Colors.white, size: 18),
+                ),
+              ),
+            ],
           ),
         ],
       ),

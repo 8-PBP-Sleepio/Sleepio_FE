@@ -33,10 +33,6 @@ class BookingClient {
         body: json.encode(bookingData),
       );
 
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body);
-      }
-
       return response;
     } catch (e) {
       return Future.error(e.toString());

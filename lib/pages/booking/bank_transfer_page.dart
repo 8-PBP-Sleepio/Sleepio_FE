@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'payment_success_page.dart';
 import '../../models/addon_model.dart';
@@ -44,6 +45,11 @@ class BankTransferPage extends StatefulWidget {
 class _BankTransferPageState extends State<BankTransferPage> {
   int seconds = 10;
   Timer? timer;
+  final NumberFormat _currency = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
 
   @override
   void initState() {
@@ -232,7 +238,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                             ),
                           ),
                           Text(
-                            "Rp ${widget.totalPrice}",
+                            _currency.format(widget.totalPrice),
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -282,7 +288,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      "Rp ${widget.totalPrice}",
+                      _currency.format(widget.totalPrice),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,

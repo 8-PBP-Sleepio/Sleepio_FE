@@ -8,6 +8,7 @@ import '../../models/hotel_model.dart';
 import '../../models/room_type_model.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/addon_card.dart';
+import '../../widgets/inline_error_box.dart';
 import '../../widgets/room_type_card.dart';
 import '../../client/addon_client.dart';
 import '../../client/booking_client.dart';
@@ -51,6 +52,7 @@ class _BookingPageState extends State<BookingPage> {
   HotelModel? currentHotel;
   bool isLoading = true;
   bool isBooking = false;
+  String? bookingError;
 
   final currency = NumberFormat.currency(
     locale: 'id_ID',
@@ -88,36 +90,39 @@ class _BookingPageState extends State<BookingPage> {
       final addonsData = results[1] as List<AddonModel>;
       final hotelData = results[2] as HotelModel?;
 
-      final availableRoomTypes = roomTypesData.where((rt) {
-        return rt.capacity >= guestTotal && rt.availableRooms > 0;
+      final roomTypesForGuests = roomTypesData.where((rt) {
+        return rt.capacity >= guestTotal;
       }).toList();
 
-      final preferredIndex = availableRoomTypes.indexWhere(
-        (roomType) => roomType.id == widget.initialRoomTypeId,
+      final preferredIndex = roomTypesForGuests.indexWhere((roomType) {
+        return roomType.id == widget.initialRoomTypeId &&
+            roomType.availableRooms > 0 &&
+            roomType.sampleRoomId != 0;
+      });
+      final firstAvailableIndex = roomTypesForGuests.indexWhere(
+        (roomType) => roomType.availableRooms > 0 && roomType.sampleRoomId != 0,
       );
 
       setState(() {
-        roomTypes = availableRoomTypes;
+        roomTypes = roomTypesForGuests;
         addons = addonsData;
         currentHotel = hotelData;
-        selectedRoomType = preferredIndex >= 0 ? preferredIndex : 0;
+        selectedRoomType = preferredIndex >= 0
+            ? preferredIndex
+            : firstAvailableIndex >= 0
+            ? firstAvailableIndex
+            : 0;
         isLoading = false;
+        bookingError = roomTypesForGuests.isEmpty
+            ? "No rooms available for $guestTotal guests. Please reduce number of guests."
+            : firstAvailableIndex == -1
+            ? "All room types are sold out for this hotel."
+            : null;
       });
-
-      // Show an error when no rooms are available.
-      if (availableRoomTypes.isEmpty && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              "No rooms available for $guestTotal guests. Please reduce number of guests.",
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
     } catch (e) {
       setState(() {
         isLoading = false;
+        bookingError = "Failed to load booking data. Please try again.";
       });
     }
   }
@@ -547,6 +552,7 @@ class _BookingPageState extends State<BookingPage> {
                               setState(() {
                                 checkIn = tempCheckIn;
                                 checkOut = tempCheckOut;
+                                bookingError = null;
                               });
                               Navigator.pop(context);
                             },
@@ -598,27 +604,22 @@ class _BookingPageState extends State<BookingPage> {
 
   Future<void> handleBooking() async {
     if (checkIn == null || checkOut == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please select check-in and check-out dates first."),
-          backgroundColor: Colors.red,
-        ),
-      );
+      setState(() {
+        bookingError = "Please select check-in and check-out dates first.";
+      });
       return;
     }
 
     if (roomTypes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("No room types available"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      setState(() {
+        bookingError = "No room types available for this selection.";
+      });
       return;
     }
 
     setState(() {
       isBooking = true;
+      bookingError = null;
     });
 
     showDialog(
@@ -630,6 +631,10 @@ class _BookingPageState extends State<BookingPage> {
     try {
       final selectedAddons = addons.where((a) => a.qty > 0).toList();
       final selectedRoomTypeData = roomTypes[selectedRoomType];
+
+      if (selectedRoomTypeData.availableRooms <= 0) {
+        throw Exception("${selectedRoomTypeData.name} is sold out.");
+      }
 
       if (selectedRoomTypeData.sampleRoomId == 0) {
         throw Exception("No room available for ${selectedRoomTypeData.name}");
@@ -673,21 +678,17 @@ class _BookingPageState extends State<BookingPage> {
         }
       } else {
         if (mounted) {
-          final errorData = json.decode(response.body);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorData['message'] ?? "Failed to create booking"),
-              backgroundColor: Colors.red,
-            ),
-          );
+          setState(() {
+            bookingError = _messageFromResponse(response.body);
+          });
         }
       }
     } catch (e) {
       if (mounted) Navigator.pop(context);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
-        );
+        setState(() {
+          bookingError = _cleanErrorMessage(e);
+        });
       }
     } finally {
       if (mounted) {
@@ -696,6 +697,35 @@ class _BookingPageState extends State<BookingPage> {
         });
       }
     }
+  }
+
+  String _messageFromResponse(String body) {
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) {
+        final message = decoded['message']?.toString();
+        if (message != null && message.isNotEmpty) return message;
+
+        final errors = decoded['errors'];
+        if (errors is Map && errors.isNotEmpty) {
+          final firstError = errors.values.first;
+          if (firstError is List && firstError.isNotEmpty) {
+            return firstError.first.toString();
+          }
+          if (firstError is String && firstError.isNotEmpty) return firstError;
+        }
+      }
+    } catch (_) {
+      // Fall through to generic text below.
+    }
+
+    return "Failed to create booking. Please try again.";
+  }
+
+  String _cleanErrorMessage(Object error) {
+    final text = error.toString().replaceFirst('Exception: ', '');
+    if (text.trim().startsWith('{')) return _messageFromResponse(text);
+    return text.replaceFirst('Error: ', '');
   }
 
   @override
@@ -921,6 +951,10 @@ class _BookingPageState extends State<BookingPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        if (bookingError != null) ...[
+                          InlineErrorBox(message: bookingError!),
+                          const SizedBox(height: 16),
+                        ],
 
                         // Guest Section
                         _sectionHeader(Icons.people_outline, "Guest"),
@@ -946,6 +980,7 @@ class _BookingPageState extends State<BookingPage> {
                               onChanged: (value) {
                                 setState(() {
                                   guestTotal = value ?? 2;
+                                  bookingError = null;
                                 });
                                 loadData();
                               },
@@ -968,6 +1003,15 @@ class _BookingPageState extends State<BookingPage> {
                               onTap: () {
                                 setState(() {
                                   selectedRoomType = index;
+                                  bookingError = null;
+                                });
+                              },
+                              onUnavailableTap: () {
+                                final roomType = roomTypes[index];
+                                setState(() {
+                                  bookingError = roomType.availableRooms <= 0
+                                      ? "${roomType.name} is sold out."
+                                      : "${roomType.name} cannot fit $guestTotal guests.";
                                 });
                               },
                               guestTotal: guestTotal,

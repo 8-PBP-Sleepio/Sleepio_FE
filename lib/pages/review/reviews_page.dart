@@ -2,8 +2,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../client/api_config.dart';
+import '../../models/hotel_model.dart';
 import '../../navigation/sleepio_navigation.dart';
+import '../../services/auth_service.dart';
+import '../../utils/booking_status_utils.dart';
 import '../../widgets/sleepio_bottom_navigation_bar.dart';
+import 'add_review_page.dart';
 import 'review_detail_page.dart';
 
 class ReviewsPage extends StatefulWidget {
@@ -27,9 +31,11 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   List<Map<String, dynamic>> _reviews = [];
   Map<int, int> _ratingDistribution = {};
+  HotelModel? _hotel;
   int _totalReviews = 0;
   double _averageRating = 0.0;
   bool _isLoading = true;
+  bool _isOpeningReview = false;
   String? _error;
   String _selectedFilter = 'Latest';
   final List<String> _filters = ['Latest', 'Most popular', 'Picture'];
@@ -57,7 +63,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   Future<void> _loadHotelStats() async {
     final response = await http.get(
       ApiConfig.uri('hotels/${widget.hotelId}'),
-      headers: {"Accept": "application/json"},
+      headers: AuthService.authHeaders,
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -79,6 +85,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
         setState(() {
           _averageRating = avg;
           _totalReviews = total;
+          _hotel = HotelModel.fromJson(hotelData);
           _ratingDistribution = {
             5: dist['5'] as int? ?? 0,
             4: dist['4'] as int? ?? 0,
@@ -89,6 +96,129 @@ class _ReviewsPageState extends State<ReviewsPage> {
         });
       }
     }
+  }
+
+  Future<void> _openWriteReview() async {
+    if (_isOpeningReview) return;
+
+    if (AuthService.currentSession == null) {
+      _showMessage('Please login first to write a review.');
+      return;
+    }
+
+    final hotel = _hotel;
+    if (hotel == null) {
+      _showMessage('Hotel data is still loading. Please try again.');
+      return;
+    }
+
+    setState(() => _isOpeningReview = true);
+    try {
+      final response = await http
+          .get(ApiConfig.uri('my-bookings'), headers: AuthService.authHeaders)
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        _showMessage('Unable to check your bookings.');
+        return;
+      }
+
+      final decoded = json.decode(response.body);
+      final bookings = _readDataList(
+        decoded is Map<String, dynamic> ? decoded['data'] : null,
+      );
+      final booking = bookings
+          .whereType<Map<String, dynamic>>()
+          .where(_isReviewableBookingForHotel)
+          .cast<Map<String, dynamic>?>()
+          .firstWhere((booking) => booking != null, orElse: () => null);
+
+      if (!mounted) return;
+
+      if (booking == null) {
+        _showMessage('Reviews can be posted from a paid booking.');
+        return;
+      }
+
+      final submitted = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              AddReviewPage(hotel: hotel, bookingId: _parseInt(booking['id'])),
+        ),
+      );
+
+      if (submitted == true) await _loadData();
+    } catch (_) {
+      if (mounted) _showMessage('Unable to open review form.');
+    } finally {
+      if (mounted) setState(() => _isOpeningReview = false);
+    }
+  }
+
+  bool _isReviewableBookingForHotel(Map<String, dynamic> booking) {
+    final status = booking['status'] ?? booking['booking_status'];
+    if (!BookingStatusUtils.canReview(status)) {
+      return false;
+    }
+
+    if (_parseInt(booking['id']) == 0) return false;
+    if (_hasReview(booking)) return false;
+
+    return _bookingHotelId(booking) == widget.hotelId;
+  }
+
+  bool _hasReview(Map<String, dynamic> booking) {
+    return _asMap(booking['review']) != null ||
+        _asMap(booking['latest_review']) != null ||
+        _readDataList(booking['reviews']).isNotEmpty;
+  }
+
+  int _bookingHotelId(Map<String, dynamic> booking) {
+    final directHotelId = _parseInt(booking['hotel_id']);
+    if (directHotelId != 0) return directHotelId;
+
+    final room = _asMap(booking['room']);
+    final roomHotelId = _parseInt(room?['hotel_id']);
+    if (roomHotelId != 0) return roomHotelId;
+
+    final roomHotel = _asMap(room?['hotel']);
+    final nestedHotelId = _parseInt(roomHotel?['id']);
+    if (nestedHotelId != 0) return nestedHotelId;
+
+    final roomType = _asMap(room?['room_type']);
+    final roomTypeHotel = _asMap(roomType?['hotel']);
+    return _parseInt(roomTypeHotel?['id']);
+  }
+
+  List<dynamic> _readDataList(dynamic data) {
+    if (data is List<dynamic>) return data;
+    if (data is Map<String, dynamic> && data['data'] is List<dynamic>) {
+      return data['data'] as List<dynamic>;
+    }
+
+    return const [];
+  }
+
+  Map<String, dynamic>? _asMap(dynamic value) {
+    return value is Map<String, dynamic> ? value : null;
+  }
+
+  int _parseInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
   Future<void> _loadReviews() async {
@@ -106,7 +236,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           'per_page': '20',
         },
       ),
-      headers: {"Accept": "application/json"},
+      headers: AuthService.authHeaders,
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
@@ -354,15 +484,21 @@ class _ReviewsPageState extends State<ReviewsPage> {
             ),
           ),
           GestureDetector(
-            onTap: () {},
-            child: const Text(
-              'Tulis Ulasan',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: primaryBlue,
-              ),
-            ),
+            onTap: _openWriteReview,
+            child: _isOpeningReview
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Tulis Ulasan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: primaryBlue,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -391,6 +527,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final comment = review['comment'] ?? '';
     final profilePhoto = user?['profile_photo'] as String?;
     final reviewImages = review['review_images'] as List<dynamic>? ?? [];
+    final likesCount = _parseInt(review['likes_count']);
+    final commentsCount = _parseInt(review['comments_count']);
     final createdAt = review['created_at'] as String? ?? '';
     final timeAgo = _formatTimeAgo(createdAt);
     final isMostPopular = _selectedFilter == 'Most popular';
@@ -407,6 +545,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
               comment: comment,
               profilePhoto: profilePhoto,
               reviewImages: reviewImages,
+              likesCount: likesCount,
+              commentsCount: commentsCount,
               timeAgo: timeAgo,
             )
           : _buildDefaultCard(
@@ -415,6 +555,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
               comment: comment,
               profilePhoto: profilePhoto,
               reviewImages: reviewImages,
+              likesCount: likesCount,
+              commentsCount: commentsCount,
               timeAgo: timeAgo,
             ),
     );
@@ -426,6 +568,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
     required String comment,
     required String? profilePhoto,
     required List<dynamic> reviewImages,
+    required int likesCount,
+    required int commentsCount,
     required String timeAgo,
   }) {
     return Container(
@@ -527,30 +671,35 @@ class _ReviewsPageState extends State<ReviewsPage> {
             children: [
               GestureDetector(
                 onTap: () {},
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.thumb_up_outlined, size: 15, color: textGrey),
-                    SizedBox(width: 4),
+                    const Icon(
+                      Icons.thumb_up_outlined,
+                      size: 15,
+                      color: textGrey,
+                    ),
+                    const SizedBox(width: 4),
                     Text(
-                      'Membantu (124)',
-                      style: TextStyle(fontSize: 12, color: textGrey),
+                      '$likesCount likes',
+                      style: const TextStyle(fontSize: 12, color: textGrey),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 16),
-              GestureDetector(
-                onTap: () {},
-                child: const Row(
-                  children: [
-                    Icon(Icons.chat_bubble_outline, size: 15, color: textGrey),
-                    SizedBox(width: 4),
-                    Text(
-                      'Balas',
-                      style: TextStyle(fontSize: 12, color: textGrey),
-                    ),
-                  ],
-                ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.chat_bubble_outline,
+                    size: 15,
+                    color: textGrey,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '$commentsCount Comment',
+                    style: const TextStyle(fontSize: 12, color: textGrey),
+                  ),
+                ],
               ),
             ],
           ),
@@ -567,6 +716,8 @@ class _ReviewsPageState extends State<ReviewsPage> {
     required String comment,
     required String? profilePhoto,
     required List<dynamic> reviewImages,
+    required int likesCount,
+    required int commentsCount,
     required String timeAgo,
   }) {
     return Container(
@@ -651,14 +802,14 @@ class _ReviewsPageState extends State<ReviewsPage> {
               ),
               const SizedBox(width: 4),
               Text(
-                '${(reviewImages.length * 8)} Suka',
+                '$likesCount likes',
                 style: const TextStyle(fontSize: 12, color: textGrey),
               ),
               const SizedBox(width: 16),
               const Icon(Icons.chat_bubble_outline, size: 16, color: textGrey),
               const SizedBox(width: 4),
               Text(
-                '${reviewImages.length} Komentar',
+                '$commentsCount Comment',
                 style: const TextStyle(fontSize: 12, color: textGrey),
               ),
             ],

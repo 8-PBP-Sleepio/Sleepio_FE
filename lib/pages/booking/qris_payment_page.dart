@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import 'payment_success_page.dart';
 import '../../models/addon_model.dart';
@@ -45,6 +46,11 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
   int seconds = 10;
 
   Timer? timer;
+  final NumberFormat _currency = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
 
   @override
   void initState() {
@@ -188,7 +194,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
                             const SizedBox(height: 7),
 
                             Text(
-                              "Rp ${widget.totalPrice}",
+                              _currency.format(widget.totalPrice),
 
                               style: const TextStyle(
                                 fontSize: 16,

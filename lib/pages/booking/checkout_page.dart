@@ -5,6 +5,7 @@ import 'bank_transfer_page.dart';
 import 'qris_payment_page.dart';
 import '../../models/addon_model.dart';
 import '../../client/payment_client.dart';
+import '../../widgets/inline_error_box.dart';
 import 'dart:convert';
 
 class CheckoutPage extends StatefulWidget {
@@ -47,6 +48,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   static const Color primaryBlue = Color(0xff4054B2);
   String selectedPayment = "";
   bool isProcessing = false;
+  String? paymentError;
 
   Widget _hotelImageFallback() {
     return Container(
@@ -60,7 +62,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Future<void> _processPayment() async {
     if (isProcessing) return;
 
-    setState(() => isProcessing = true);
+    setState(() {
+      isProcessing = true;
+      paymentError = null;
+    });
 
     final adminFee = (widget.totalPrice * 0.02).round();
     final grandTotal = widget.totalPrice + adminFee;
@@ -123,24 +128,55 @@ class _CheckoutPageState extends State<CheckoutPage> {
           );
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(data['message'] ?? "Payment failed"),
-            backgroundColor: Colors.red,
-          ),
-        );
+        setState(() {
+          paymentError = _messageFromPayload(data, fallback: "Payment failed");
+        });
       }
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
-      );
+      setState(() {
+        paymentError = _cleanErrorMessage(e);
+      });
     } finally {
       if (mounted) {
         setState(() => isProcessing = false);
       }
     }
+  }
+
+  String _messageFromPayload(dynamic payload, {required String fallback}) {
+    if (payload is Map<String, dynamic>) {
+      final message = payload['message']?.toString();
+      if (message != null && message.isNotEmpty) return message;
+
+      final errors = payload['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final firstError = errors.values.first;
+        if (firstError is List && firstError.isNotEmpty) {
+          return firstError.first.toString();
+        }
+        if (firstError is String && firstError.isNotEmpty) return firstError;
+      }
+    }
+
+    return fallback;
+  }
+
+  String _cleanErrorMessage(Object error) {
+    final text = error.toString().replaceFirst('Exception: ', '');
+    if (text.trim().startsWith('{')) {
+      try {
+        return _messageFromPayload(
+          json.decode(text),
+          fallback: "Payment failed. Please try again.",
+        );
+      } catch (_) {
+        return "Payment failed. Please try again.";
+      }
+    }
+
+    return text.replaceFirst('Error: ', '');
   }
 
   void showConfirmDialog() {
@@ -296,17 +332,26 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   PaymentMethodTile(
                     title: "Bank Central Asia (BCA)",
                     isSelected: selectedPayment == "BCA",
-                    onTap: () => setState(() => selectedPayment = "BCA"),
+                    onTap: () => setState(() {
+                      selectedPayment = "BCA";
+                      paymentError = null;
+                    }),
                   ),
                   PaymentMethodTile(
                     title: "Bank Rakyat Indonesia (BRI)",
                     isSelected: selectedPayment == "BRI",
-                    onTap: () => setState(() => selectedPayment = "BRI"),
+                    onTap: () => setState(() {
+                      selectedPayment = "BRI";
+                      paymentError = null;
+                    }),
                   ),
                   PaymentMethodTile(
                     title: "Bank Negara Indonesia (BNI)",
                     isSelected: selectedPayment == "BNI",
-                    onTap: () => setState(() => selectedPayment = "BNI"),
+                    onTap: () => setState(() {
+                      selectedPayment = "BNI";
+                      paymentError = null;
+                    }),
                   ),
                   const SizedBox(height: 10),
                   const Text(
@@ -321,8 +366,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   PaymentMethodTile(
                     title: "QRIS",
                     isSelected: selectedPayment == "QRIS",
-                    onTap: () => setState(() => selectedPayment = "QRIS"),
+                    onTap: () => setState(() {
+                      selectedPayment = "QRIS";
+                      paymentError = null;
+                    }),
                   ),
+                  if (paymentError != null) ...[
+                    const SizedBox(height: 12),
+                    InlineErrorBox(message: paymentError!),
+                  ],
                 ],
               ),
             ),
@@ -350,11 +402,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ),
                 onPressed: () {
                   if (selectedPayment.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Please select a payment method."),
-                      ),
-                    );
+                    setState(() {
+                      paymentError = "Please select a payment method.";
+                    });
                     return;
                   }
                   showConfirmDialog();

@@ -1,11 +1,12 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
 
 import '../../client/api_config.dart';
+import '../../utils/location_utils.dart';
 
 class FindLocationPage extends StatefulWidget {
   const FindLocationPage({super.key});
@@ -62,6 +63,9 @@ class _FindLocationPageState extends State<FindLocationPage> {
         final city = _readString(item['city']);
         if (city.isEmpty) continue;
 
+        final coordinates =
+            LocationUtils.coordinateFromJson(item) ??
+            LocationUtils.cityCenter(city);
         final key = city.toLowerCase();
         destinationByCity.putIfAbsent(
           key,
@@ -72,8 +76,8 @@ class _FindLocationPageState extends State<FindLocationPage> {
                 item['country'],
               ).ifEmpty(_readString(item['address'])),
             ),
-            latitude: _parseDoubleOrNull(item['latitude']),
-            longitude: _parseDoubleOrNull(item['longitude']),
+            latitude: coordinates?.latitude,
+            longitude: coordinates?.longitude,
           ),
         );
       }
@@ -107,13 +111,6 @@ class _FindLocationPageState extends State<FindLocationPage> {
 
   String _readString(dynamic value) {
     return value?.toString().trim() ?? '';
-  }
-
-  double? _parseDoubleOrNull(dynamic value) {
-    if (value == null) return null;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    return double.tryParse(value.toString());
   }
 
   void _filterSearch(String query) {
@@ -288,29 +285,46 @@ class _FindLocationPageState extends State<FindLocationPage> {
   }
 
   Widget _buildMap() {
+    final markers = _allDestinations
+        .where(
+          (destination) =>
+              destination.latitude != null && destination.longitude != null,
+        )
+        .map(
+          (destination) => Marker(
+            point: LatLng(destination.latitude!, destination.longitude!),
+            width: 36,
+            height: 36,
+            child: const Icon(
+              Icons.location_pin,
+              color: Color(0xFFE53935),
+              size: 36,
+            ),
+          ),
+        )
+        .toList();
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox(
         height: 200,
         width: double.infinity,
-        child: kIsWeb
-            ? Container(
-                color: Colors.grey[300],
-                child: const Center(
-                  child: Text(
-                    'Google Maps on Web\nrequires API Key in index.html',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-              )
-            : GoogleMap(
-                mapType: MapType.normal,
-                initialCameraPosition: CameraPosition(
-                  target: _mapCenter,
-                  zoom: 12,
-                ),
-              ),
+        child: FlutterMap(
+          options: MapOptions(
+            initialCenter: _mapCenter,
+            initialZoom: 12,
+            minZoom: 4,
+            maxZoom: 18,
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+              subdomains: const ['a', 'b', 'c'],
+              userAgentPackageName: 'com.sleepio.fe',
+            ),
+            if (markers.isNotEmpty) MarkerLayer(markers: markers),
+          ],
+        ),
       ),
     );
   }

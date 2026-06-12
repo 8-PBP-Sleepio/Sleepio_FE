@@ -1,29 +1,35 @@
 import 'package:flutter/material.dart';
+
 import '../models/room_type_model.dart';
 import '../theme/app_colors.dart';
 
 class RoomTypeCard extends StatelessWidget {
-  final RoomTypeModel roomType;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final int guestTotal; // 🔥 TAMBAHKAN PARAMETER
-
   const RoomTypeCard({
     super.key,
     required this.roomType,
     required this.isSelected,
     required this.onTap,
-    required this.guestTotal, // 🔥 TAMBAHKAN
+    required this.guestTotal,
+    this.onUnavailableTap,
   });
+
+  final RoomTypeModel roomType;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final int guestTotal;
+  final VoidCallback? onUnavailableTap;
 
   @override
   Widget build(BuildContext context) {
-    final bool isAvailable = roomType.capacity >= guestTotal;
+    final hasEnoughCapacity = roomType.capacity >= guestTotal;
+    final hasStock = roomType.availableRooms > 0 && roomType.sampleRoomId != 0;
+    final isAvailable = hasEnoughCapacity && hasStock;
+    final unavailableText = !hasEnoughCapacity
+        ? "Max ${roomType.capacity} persons"
+        : "Sold out";
 
     return GestureDetector(
-      onTap: isAvailable
-          ? onTap
-          : null, // Disable tap when capacity is insufficient.
+      onTap: isAvailable ? onTap : onUnavailableTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -37,9 +43,7 @@ class RoomTypeCard extends StatelessWidget {
           color: isSelected && isAvailable
               ? AppColors.secondary
               : !isAvailable
-              ? Colors
-                    .grey
-                    .shade100 // Grey color when unavailable.
+              ? Colors.grey.shade100
               : Colors.white,
         ),
         child: Row(
@@ -54,9 +58,7 @@ class RoomTypeCard extends StatelessWidget {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: !isAvailable
-                          ? Colors.grey
-                          : Colors.black, // 🔥 Grey if not available
+                      color: !isAvailable ? Colors.grey : Colors.black,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -78,18 +80,16 @@ class RoomTypeCard extends StatelessWidget {
                       Icon(
                         Icons.people_outline,
                         size: 12,
-                        color: roomType.capacity >= guestTotal
-                            ? Colors.green
-                            : Colors.red,
+                        color: hasEnoughCapacity ? Colors.green : Colors.red,
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        "Max ${roomType.capacity} persons",
+                        hasEnoughCapacity
+                            ? "Max ${roomType.capacity} persons"
+                            : unavailableText,
                         style: TextStyle(
                           fontSize: 11,
-                          color: roomType.capacity >= guestTotal
-                              ? Colors.green
-                              : Colors.red,
+                          color: hasEnoughCapacity ? Colors.green : Colors.red,
                         ),
                       ),
                     ],
@@ -97,6 +97,7 @@ class RoomTypeCard extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: 12),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -109,29 +110,31 @@ class RoomTypeCard extends StatelessWidget {
                   ),
                 ),
                 const Text("/ Night", style: TextStyle(fontSize: 12)),
-                if (roomType.availableRooms > 0)
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isAvailable
+                        ? Colors.green.shade100
+                        : Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    isAvailable
+                        ? "${roomType.availableRooms} left"
+                        : unavailableText,
+                    style: TextStyle(
                       color: isAvailable
-                          ? Colors.green.shade100
-                          : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      "${roomType.availableRooms} left",
-                      style: TextStyle(
-                        color: isAvailable
-                            ? Colors.green.shade700
-                            : Colors.grey.shade600,
-                        fontSize: 10,
-                      ),
+                          ? Colors.green.shade700
+                          : Colors.red.shade600,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
               ],
             ),
           ],

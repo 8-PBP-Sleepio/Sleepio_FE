@@ -8,6 +8,9 @@ import '../../client/api_config.dart';
 import '../../models/hotel_model.dart';
 import '../../models/facility_model.dart';
 import '../../navigation/sleepio_navigation.dart';
+import '../../services/auth_service.dart';
+import '../../services/wishlist_service.dart';
+import '../../utils/location_utils.dart';
 import '../../widgets/sleepio_bottom_navigation_bar.dart';
 import 'all_facilities_page.dart';
 import 'full_screen_map_page.dart';
@@ -38,10 +41,21 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   bool _isDescriptionExpanded = false;
   int _currentImageIndex = 0;
   List<String> _hotelImages = [];
+  bool _isWishlisted = false;
+  bool _isWishlistBusy = false;
 
   LatLng? get _hotelCoordinates {
-    if (_hotel?.latitude == null || _hotel?.longitude == null) return null;
-    return LatLng(_hotel!.latitude!, _hotel!.longitude!);
+    final hotel = _hotel;
+    if (hotel == null) return null;
+
+    if (LocationUtils.hasValidCoordinate(hotel.latitude, hotel.longitude)) {
+      return LatLng(hotel.latitude!, hotel.longitude!);
+    }
+
+    final cityCenter = LocationUtils.cityCenter(hotel.city);
+    if (cityCenter == null) return null;
+
+    return LatLng(cityCenter.latitude, cityCenter.longitude);
   }
 
   @override
@@ -94,16 +108,52 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
     }
   }
 
+  Future<void> _toggleWishlist() async {
+    final hotel = _hotel;
+    if (hotel == null || _isWishlistBusy) return;
+
+    setState(() => _isWishlistBusy = true);
+    try {
+      final isWishlisted = await WishlistService.toggleByHotelId(hotel.id);
+      if (!mounted) return;
+
+      setState(() => _isWishlisted = isWishlisted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isWishlisted
+                ? '${hotel.name} added to wishlist.'
+                : '${hotel.name} removed from wishlist.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update wishlist.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isWishlistBusy = false);
+    }
+  }
+
   Future<void> _loadHotel() async {
     final response = await http.get(
       ApiConfig.uri('hotels/${widget.hotelId}'),
-      headers: {"Accept": "application/json"},
+      headers: AuthService.authHeaders,
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
       final hotelData = data['data'];
+      final hotel = HotelModel.fromJson(hotelData);
       setState(() {
-        _hotel = HotelModel.fromJson(hotelData);
+        _hotel = hotel;
+        _isWishlisted = hotel.isWishlisted;
         _hotelImages = [
           if (hotelData['thumbnail'] != null) hotelData['thumbnail'] as String,
           ...((hotelData['hotel_images'] as List<dynamic>? ?? []).map(
@@ -264,7 +314,23 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             color: Colors.white.withValues(alpha: 0.9),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.more_vert, color: textDark, size: 20),
+          child: IconButton(
+            tooltip: _isWishlisted ? 'Remove from wishlist' : 'Add to wishlist',
+            onPressed: _hotel == null || _isWishlistBusy
+                ? null
+                : _toggleWishlist,
+            icon: _isWishlistBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    _isWishlisted ? Icons.favorite : Icons.favorite_border,
+                    color: _isWishlisted ? Colors.redAccent : textDark,
+                    size: 20,
+                  ),
+          ),
         ),
       ],
       flexibleSpace: FlexibleSpaceBar(
@@ -529,7 +595,13 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
             final thumbnail = images.isNotEmpty
                 ? images.first['image_url'] as String
                 : '';
-            final title = room['title'] ?? room['room_number'] ?? 'Room';
+            final roomType = room['room_type'] as Map<String, dynamic>?;
+            final title =
+                roomType?['name']?.toString() ??
+                room['room_type_name']?.toString() ??
+                room['title']?.toString() ??
+                room['room_number']?.toString() ??
+                'Room';
             final price = room['price_per_night'] ?? 0;
             final capacity = room['capacity'] ?? 0;
             final avgRating =
@@ -684,7 +756,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                                 ],
                               ),
                               Text(
-                                _formatPrice(price),
+                                '${_formatPrice(price)} /night',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -784,7 +856,8 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                             children: [
                               TileLayer(
                                 urlTemplate:
-                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                subdomains: const ['a', 'b', 'c'],
                                 userAgentPackageName: 'com.sleepio.fe',
                               ),
                               MarkerLayer(
@@ -992,102 +1065,116 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                     border: Border.all(color: Colors.grey[200]!),
                     color: Colors.white,
                   ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(12),
-                          bottomLeft: Radius.circular(12),
-                        ),
-                        child: thumbnail.isNotEmpty
-                            ? Image.network(
-                                thumbnail,
-                                width: 90,
-                                height: 110,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => Container(
-                                  width: 90,
-                                  height: 110,
-                                  color: Colors.grey[200],
-                                  child: const Icon(
-                                    Icons.hotel,
-                                    color: Colors.grey,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => HotelDetailPage(hotelId: hotel.id),
+                          ),
+                        );
+                      },
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(12),
+                              bottomLeft: Radius.circular(12),
+                            ),
+                            child: thumbnail.isNotEmpty
+                                ? Image.network(
+                                    thumbnail,
+                                    width: 90,
+                                    height: 110,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Container(
+                                      width: 90,
+                                      height: 110,
+                                      color: Colors.grey[200],
+                                      child: const Icon(
+                                        Icons.hotel,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    width: 90,
+                                    height: 110,
+                                    color: Colors.grey[200],
+                                    child: const Icon(
+                                      Icons.hotel,
+                                      color: Colors.grey,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : Container(
-                                width: 90,
-                                height: 110,
-                                color: Colors.grey[200],
-                                child: const Icon(
-                                  Icons.hotel,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                hotel.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                  color: textDark,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 11,
-                                    color: textGrey,
+                                  Text(
+                                    hotel.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      color: textDark,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  const SizedBox(width: 2),
-                                  Expanded(
-                                    child: Text(
-                                      hotel.address,
-                                      style: const TextStyle(
-                                        fontSize: 11,
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.location_on_outlined,
+                                        size: 11,
                                         color: textGrey,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                      const SizedBox(width: 2),
+                                      Expanded(
+                                        child: Text(
+                                          hotel.address,
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: textGrey,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.star,
+                                        color: starColor,
+                                        size: 11,
+                                      ),
+                                      Text(
+                                        ' ${hotel.averageRating.toStringAsFixed(1)}/5.0 (532)',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: textGrey,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star,
-                                    color: starColor,
-                                    size: 11,
-                                  ),
-                                  Text(
-                                    ' ${hotel.averageRating.toStringAsFixed(1)}/5.0 (532)',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      color: textGrey,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                    ],
+                    ),
                   ),
                 );
               },
