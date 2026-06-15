@@ -2,7 +2,7 @@ class ApiConfig {
   const ApiConfig._();
 
   static const String _defaultScheme = 'https';
-  static const String _defaultHost = 'zombie-imprint-safeness.ngrok-free.dev';
+  static const String _defaultHost = 'sleepiobe-production.up.railway.app';
   static const String _defaultPort = '';
   static const String _defaultPath = 'api';
 
