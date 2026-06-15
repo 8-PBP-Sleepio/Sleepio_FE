@@ -21,11 +21,15 @@ class _RegisterPageState extends State<RegisterPage> {
   static const Color darkBlueTop = Color(0xFF244FA8);
   static const Color darkBlueBottom = Color(0xFF10295A);
   static const Color buttonBlue = Color(0xFF315DBB);
+  static const String _defaultGoogleClientId =
+      '682141103394-v1qdg3ij11se6ch029hvkimptd7ni74l.apps.googleusercontent.com';
   static const String _googleClientId = String.fromEnvironment(
     'GOOGLE_CLIENT_ID',
+    defaultValue: _defaultGoogleClientId,
   );
   static const String _googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: _defaultGoogleClientId,
   );
   static final RegExp _emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -90,7 +94,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _initializeGoogleSignIn() async {
     try {
       await _googleSignIn.initialize(
-        clientId: _googleOAuthClientId,
+        clientId: kIsWeb ? _googleOAuthClientId : null,
         serverClientId: kIsWeb ? null : _googleOAuthServerClientId,
       );
 
