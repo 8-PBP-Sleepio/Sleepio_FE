@@ -119,9 +119,7 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   String _displayCountry = "Indonesia";
   double? _currentLat;
   double? _currentLng;
-  double _minRating = 0;
-  double? _maxPrice;
-  String _sortMode = 'recommended';
+  String _sortMode = 'most_popular';
 
   @override
   void initState() {
@@ -239,34 +237,36 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   }
 
   List<HotelModel> _applyHotelFilters(Iterable<HotelModel> hotels) {
-    final filtered = hotels.where((hotel) {
-      final matchesRating = hotel.rating >= _minRating;
-      final matchesPrice =
-          _maxPrice == null || (hotel.price > 0 && hotel.price <= _maxPrice!);
-      return matchesRating && matchesPrice;
-    }).toList();
+    final filtered = hotels.toList();
 
     switch (_sortMode) {
-      case 'rating':
-        filtered.sort((a, b) => b.rating.compareTo(a.rating));
-        break;
-      case 'lowest_price':
+      case 'lowest':
         filtered.sort((a, b) {
           final aPrice = a.price <= 0 ? double.infinity : a.price;
           final bPrice = b.price <= 0 ? double.infinity : b.price;
           return aPrice.compareTo(bPrice);
         });
         break;
-      default:
+      case 'highest':
+        filtered.sort((a, b) {
+          final aPrice = a.price <= 0 ? -1.0 : a.price;
+          final bPrice = b.price <= 0 ? -1.0 : b.price;
+          return bPrice.compareTo(aPrice);
+        });
+        break;
+      case 'near_me':
+        // Sorting by distance requires per-hotel coordinates from the API.
+        // Falls back to the default ordering for now.
+        break;
+      default: // most_popular
+        filtered.sort((a, b) => b.rating.compareTo(a.rating));
         break;
     }
 
     return filtered;
   }
 
-  bool get _hasHotelFilters {
-    return _minRating > 0 || _maxPrice != null || _sortMode != 'recommended';
-  }
+  bool get _hasHotelFilters => _sortMode != 'most_popular';
 
   void _refreshHotels() {
     setState(() {
@@ -294,165 +294,149 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   }
 
   Future<void> _openFilterSheet() async {
-    var tempMinRating = _minRating;
-    var tempMaxPrice = _maxPrice;
     var tempSortMode = _sortMode;
 
-    final applied = await showModalBottomSheet<bool>(
+    final applied = await showGeneralDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (context) {
+      barrierLabel: 'Filter',
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.3),
+      transitionDuration: const Duration(milliseconds: 250),
+      pageBuilder: (context, _, _) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+            return Align(
+              alignment: Alignment.centerRight,
+              child: Material(
+                color: Colors.white,
+                child: SizedBox(
+                  width: MediaQuery.of(context).size.width * 0.72,
+                  height: double.infinity,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              IconButton(
+                                onPressed: () => Navigator.pop(context, false),
+                                icon: const Icon(
+                                  Icons.arrow_back,
+                                  color: Colors.black,
+                                ),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                              ),
+                              const Expanded(
+                                child: Text(
+                                  'Filter',
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _SortOptionButton(
+                                  label: 'Lowest',
+                                  selected: tempSortMode == 'lowest',
+                                  onTap: () => setSheetState(
+                                    () => tempSortMode = 'lowest',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _SortOptionButton(
+                                  label: 'Highest',
+                                  selected: tempSortMode == 'highest',
+                                  onTap: () => setSheetState(
+                                    () => tempSortMode = 'highest',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _SortOptionButton(
+                                  label: 'Near Me',
+                                  selected: tempSortMode == 'near_me',
+                                  onTap: () => setSheetState(
+                                    () => tempSortMode = 'near_me',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _SortOptionButton(
+                                  label: 'Most Popular',
+                                  selected: tempSortMode == 'most_popular',
+                                  onTap: () => setSheetState(
+                                    () => tempSortMode = 'most_popular',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: () => setSheetState(
+                                    () => tempSortMode = 'most_popular',
+                                  ),
+                                  child: const Text('Clear'),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF315DBB),
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    _sortMode = tempSortMode;
+                                    Navigator.pop(context, true);
+                                  },
+                                  child: const Text('Apply'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Filter Hotel',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const _FilterLabel('Minimum Rating'),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        _FilterChip(
-                          label: 'Any',
-                          selected: tempMinRating == 0,
-                          onSelected: () =>
-                              setSheetState(() => tempMinRating = 0),
-                        ),
-                        _FilterChip(
-                          label: '4.0+',
-                          selected: tempMinRating == 4,
-                          onSelected: () =>
-                              setSheetState(() => tempMinRating = 4),
-                        ),
-                        _FilterChip(
-                          label: '4.5+',
-                          selected: tempMinRating == 4.5,
-                          onSelected: () =>
-                              setSheetState(() => tempMinRating = 4.5),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const _FilterLabel('Max Price'),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        _FilterChip(
-                          label: 'Any',
-                          selected: tempMaxPrice == null,
-                          onSelected: () =>
-                              setSheetState(() => tempMaxPrice = null),
-                        ),
-                        _FilterChip(
-                          label: '<= Rp 500k',
-                          selected: tempMaxPrice == 500000,
-                          onSelected: () =>
-                              setSheetState(() => tempMaxPrice = 500000),
-                        ),
-                        _FilterChip(
-                          label: '<= Rp 1jt',
-                          selected: tempMaxPrice == 1000000,
-                          onSelected: () =>
-                              setSheetState(() => tempMaxPrice = 1000000),
-                        ),
-                        _FilterChip(
-                          label: '<= Rp 2jt',
-                          selected: tempMaxPrice == 2000000,
-                          onSelected: () =>
-                              setSheetState(() => tempMaxPrice = 2000000),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const _FilterLabel('Sort By'),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        _FilterChip(
-                          label: 'Recommended',
-                          selected: tempSortMode == 'recommended',
-                          onSelected: () =>
-                              setSheetState(() => tempSortMode = 'recommended'),
-                        ),
-                        _FilterChip(
-                          label: 'Top Rating',
-                          selected: tempSortMode == 'rating',
-                          onSelected: () =>
-                              setSheetState(() => tempSortMode = 'rating'),
-                        ),
-                        _FilterChip(
-                          label: 'Lowest Price',
-                          selected: tempSortMode == 'lowest_price',
-                          onSelected: () => setSheetState(
-                            () => tempSortMode = 'lowest_price',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              setSheetState(() {
-                                tempMinRating = 0;
-                                tempMaxPrice = null;
-                                tempSortMode = 'recommended';
-                              });
-                            },
-                            child: const Text('Clear'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF315DBB),
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () {
-                              _minRating = tempMinRating;
-                              _maxPrice = tempMaxPrice;
-                              _sortMode = tempSortMode;
-                              Navigator.pop(context, true);
-                            },
-                            child: const Text('Apply'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
           },
+        );
+      },
+      transitionBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOut,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
         );
       },
     );
@@ -706,48 +690,40 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   }
 }
 
-class _FilterLabel extends StatelessWidget {
-  const _FilterLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+class _SortOptionButton extends StatelessWidget {
+  const _SortOptionButton({
     required this.label,
     required this.selected,
-    required this.onSelected,
+    required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final VoidCallback onSelected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      selectedColor: const Color(0xFFE3EBFF),
-      labelStyle: TextStyle(
-        color: selected ? const Color(0xFF315DBB) : Colors.black87,
-        fontWeight: FontWeight.w700,
-        fontSize: 12,
-      ),
-      side: BorderSide(
-        color: selected ? const Color(0xFF315DBB) : Colors.grey.shade300,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF315DBB) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? const Color(0xFF315DBB) : Colors.grey.shade300,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? Colors.white : Colors.black87,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
       ),
     );
   }

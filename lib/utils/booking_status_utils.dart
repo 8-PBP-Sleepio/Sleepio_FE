@@ -11,8 +11,15 @@ class BookingStatusUtils {
 
   static const Set<String> cancellableStatuses = {
     'pending',
+    'pending_payment',
+    'waiting',
+    'waiting_payment',
+    'awaiting_payment',
+    'unpaid',
+    'unsettled',
     'paid',
     'booked',
+    'confirmed',
     'success',
     'settlement',
     'settled',
@@ -22,6 +29,16 @@ class BookingStatusUtils {
     'cancelled',
     'canceled',
     'cancel',
+    'refunded',
+  };
+
+  static const Set<String> closedStatuses = {
+    'completed',
+    'complete',
+    'done',
+    'finished',
+    'checked_in',
+    'checked_out',
   };
 
   static bool canReview(dynamic status) {
@@ -57,7 +74,7 @@ class BookingStatusUtils {
 
     final today = _dateOnly(DateTime.now());
     final stayStartDate = _dateOnly(checkIn);
-    return today.isBefore(stayStartDate);
+    return !today.isAfter(stayStartDate);
   }
 
   static bool canCancelBooking({
@@ -72,8 +89,8 @@ class BookingStatusUtils {
     final isClosed =
         isCancelled(normalizedBookingStatus) ||
         isCancelled(normalizedPaymentStatus) ||
-        reviewableStatuses.contains(normalizedBookingStatus) &&
-            normalizedBookingStatus != 'paid';
+        closedStatuses.contains(normalizedBookingStatus) ||
+        closedStatuses.contains(normalizedPaymentStatus);
     if (isClosed) return false;
 
     final hasCancellableStatus =
@@ -84,7 +101,7 @@ class BookingStatusUtils {
 
     final today = _dateOnly(DateTime.now());
     final stayStartDate = _dateOnly(checkIn);
-    return today.isBefore(stayStartDate);
+    return !today.isAfter(stayStartDate);
   }
 
   static bool isPaid(dynamic status) {
@@ -103,7 +120,12 @@ class BookingStatusUtils {
   }
 
   static String normalize(dynamic status) {
-    return status?.toString().trim().toLowerCase() ?? '';
+    return status
+            ?.toString()
+            .trim()
+            .toLowerCase()
+            .replaceAll(RegExp(r'[\s-]+'), '_') ??
+        '';
   }
 
   static DateTime _dateOnly(DateTime date) {
