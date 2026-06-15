@@ -429,23 +429,13 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
   }
 
   Widget _buildCommonFacilities() {
-    final preferredOrder = [
-      'AC',
-      'Restaurant',
-      'Swimming Pool',
-      '24-Hour',
-      'Free WiFi',
+    const displayFacilities = [
+      _CommonFacility(name: 'AC', icon: Icons.ac_unit),
+      _CommonFacility(name: 'Restaurant', icon: Icons.restaurant),
+      _CommonFacility(name: 'Pool', icon: Icons.pool),
+      _CommonFacility(name: '24-Hour', icon: Icons.support_agent),
+      _CommonFacility(name: 'Free WiFi', icon: Icons.wifi),
     ];
-    final displayFacilities = preferredOrder
-        .map((name) {
-          try {
-            return _facilities.firstWhere((f) => f.name == name);
-          } catch (_) {
-            return null;
-          }
-        })
-        .whereType<FacilityModel>()
-        .toList();
 
     return Container(
       color: Colors.white,
@@ -500,7 +490,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
-                              _facilityIcon(f.icon ?? ''),
+                              f.icon,
                               color: textDark,
                               size: 26,
                             ),
@@ -1254,4 +1244,11 @@ class _LocationCaption extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CommonFacility {
+  const _CommonFacility({required this.name, required this.icon});
+
+  final String name;
+  final IconData icon;
 }
