@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../widgets/google_sign_in_web_button.dart';
 import 'loading_page.dart';
 import 'login_page.dart';
+import 'register_success_loading_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, this.initialEmail});
@@ -263,9 +264,9 @@ class _RegisterPageState extends State<RegisterPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => LoginPage(
+        builder: (_) => RegisterSuccessLoadingPage(
           initialEmail: emailC.text.trim(),
-          registerSuccessMessage: 'Register successful. Please login.',
+          successMessage: 'Registration successful. Please log in.',
         ),
       ),
     );
