@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
 
 import '../client/api_config.dart';
 import '../client/booking_client.dart';
@@ -513,7 +512,11 @@ class _BookingHistoryItem {
     bookingDate: createdAt,
     guestName: _currentUserValue(const ['name', 'username'], '-'),
     guestEmail: _currentUserValue(const ['email'], '-'),
-    guestPhone: _currentUserValue(const ['phone', 'phone_number', 'no_hp'], '-'),
+    guestPhone: _currentUserValue(const [
+      'phone',
+      'phone_number',
+      'no_hp',
+    ], '-'),
     paymentMethod: paymentMethod,
   );
 
