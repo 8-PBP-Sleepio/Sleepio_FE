@@ -71,7 +71,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
               roomPrice: widget.roomPrice,
               addonPrice: widget.addonPrice,
               adminFee: widget.adminFee,
-              hotelName: widget.hotelName, // ← PAKAI DARI PARAMETER
+              hotelName: widget.hotelName,
               hotelAddress: widget.hotelAddress,
               roomName: widget.roomName,
               nights: widget.nights,
@@ -178,7 +178,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "PESANAN ANDA",
+                                "YOUR BOOKING",
                                 style: TextStyle(
                                   fontSize: 10,
                                   letterSpacing: 2,
@@ -187,7 +187,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                                 ),
                               ),
                               const SizedBox(height: 7),
-                              // 🔥 PAKAI HOTEL NAME DARI PARAMETER
+
                               Text(
                                 widget.hotelName,
                                 style: const TextStyle(
@@ -197,7 +197,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                "${1} Room • ${widget.nights} Night • ${widget.roomName}",
+                                "1 Room - ${widget.nights} Night - ${widget.roomName}",
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.black54,

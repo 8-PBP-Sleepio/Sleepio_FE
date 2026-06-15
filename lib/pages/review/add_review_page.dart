@@ -14,11 +14,15 @@ import 'camera_screen.dart';
 class AddReviewPage extends StatefulWidget {
   final HotelModel hotel;
   final int bookingId;
+  final int? reviewId;
+  final Map<String, dynamic>? initialReview;
 
   const AddReviewPage({
     super.key,
     required this.hotel,
     required this.bookingId,
+    this.reviewId,
+    this.initialReview,
   });
 
   @override
@@ -37,8 +41,24 @@ class _AddReviewPageState extends State<AddReviewPage> {
   final TextEditingController _commentController = TextEditingController();
 
   final List<File> _selectedImages = [];
+  final List<_ExistingReviewImage> _existingImages = [];
   final ImagePicker _picker = ImagePicker();
   bool _isLoading = false;
+
+  bool get _isEditing => widget.reviewId != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final review = widget.initialReview;
+    if (review != null) {
+      _rating = _intValue(review['rating']);
+      _tempRating = _rating;
+      _commentController.text = review['comment']?.toString() ?? '';
+      _existingImages.addAll(_reviewImages(review));
+    }
+  }
 
   @override
   void dispose() {
@@ -60,7 +80,11 @@ class _AddReviewPageState extends State<AddReviewPage> {
         ),
       );
     } else {
-      final pickedFiles = await _picker.pickMultiImage(imageQuality: 80);
+      final pickedFiles = await _picker.pickMultiImage(
+        imageQuality: 65,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
       if (pickedFiles.isNotEmpty && mounted) {
         _addImages(pickedFiles.map((file) => File(file.path)));
       }
@@ -162,20 +186,13 @@ class _AddReviewPageState extends State<AddReviewPage> {
   }
 
   Future<void> _confirmSubmitReview() async {
+    if (AuthService.currentSession == null) {
+      _showSubmitError('Please login first to write a review.');
+      return;
+    }
+
     if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Please select a rating first',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          backgroundColor: errorRed,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(18),
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-      );
+      _showSubmitError('Please select a rating first.');
       return;
     }
 
@@ -193,9 +210,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'Submit Review?',
-                  style: TextStyle(
+                Text(
+                  _isEditing ? 'Update Review?' : 'Submit Review?',
+                  style: const TextStyle(
                     color: textBlue,
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
@@ -232,9 +249,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
                       Navigator.pop(dialogContext);
                       _submitReview();
                     },
-                    child: const Text(
-                      'Submit',
-                      style: TextStyle(
+                    child: Text(
+                      _isEditing ? 'Update' : 'Submit',
+                      style: const TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
@@ -250,20 +267,13 @@ class _AddReviewPageState extends State<AddReviewPage> {
   }
 
   Future<void> _submitReview() async {
+    if (AuthService.currentSession == null) {
+      _showSubmitError('Please login first to write a review.');
+      return;
+    }
+
     if (_rating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Please select a rating first',
-            style: TextStyle(fontWeight: FontWeight.w700),
-          ),
-          backgroundColor: errorRed,
-          behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(18),
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-      );
+      _showSubmitError('Please select a rating first.');
       return;
     }
 
@@ -272,19 +282,32 @@ class _AddReviewPageState extends State<AddReviewPage> {
     });
 
     try {
-      final request = http.MultipartRequest('POST', ApiConfig.uri('reviews'))
+      final request = http.MultipartRequest(
+        'POST',
+        ApiConfig.uri(_isEditing ? 'reviews/${widget.reviewId}' : 'reviews'),
+      )
         ..headers.addAll({
           'Accept': 'application/json',
           if (AuthService.currentSession != null)
             'Authorization': AuthService.currentSession!.authorizationHeader,
         })
-        ..fields['booking_id'] = widget.bookingId.toString()
         ..fields['rating'] = _rating.toString()
         ..fields['comment'] = _commentController.text.trim();
 
-      for (final image in _selectedImages) {
+      if (_isEditing) {
+        request.fields['_method'] = 'PUT';
+        request.fields['replace_images'] = '1';
+        for (var i = 0; i < _existingImages.length; i++) {
+          request.fields['image_urls[$i]'] = _existingImages[i].storedValue;
+        }
+      } else {
+        request.fields['booking_id'] = widget.bookingId.toString();
+      }
+
+      for (var i = 0; i < _selectedImages.length; i++) {
+        final image = _selectedImages[i];
         request.files.add(
-          await http.MultipartFile.fromPath('images[]', image.path),
+          await http.MultipartFile.fromPath('images[$i]', image.path),
         );
       }
 
@@ -305,9 +328,11 @@ class _AddReviewPageState extends State<AddReviewPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              'Review submitted successfully!',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            content: Text(
+              _isEditing
+                  ? 'Review updated successfully!'
+                  : 'Review submitted successfully!',
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             backgroundColor: successGreen,
             behavior: SnackBarBehavior.floating,
@@ -340,14 +365,15 @@ class _AddReviewPageState extends State<AddReviewPage> {
   Map<String, dynamic> _decodeBody(String body) {
     if (body.isEmpty) return <String, dynamic>{};
 
-    final decoded = jsonDecode(body);
-    return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
+    }
   }
 
   String _messageFromPayload(Map<String, dynamic> payload, int statusCode) {
-    final message = payload['message']?.toString();
-    if (message != null && message.isNotEmpty) return message;
-
     final errors = payload['errors'];
     if (errors is Map && errors.isNotEmpty) {
       final firstValue = errors.values.first;
@@ -357,7 +383,34 @@ class _AddReviewPageState extends State<AddReviewPage> {
       if (firstValue is String && firstValue.isNotEmpty) return firstValue;
     }
 
-    return 'Failed to submit review ($statusCode).';
+    final error = payload['error']?.toString();
+    final friendlyError = _friendlyReviewError(error);
+    if (friendlyError != null) return friendlyError;
+
+    final message = payload['message']?.toString();
+    final friendlyMessage = _friendlyReviewError(message);
+    if (friendlyMessage != null) return friendlyMessage;
+
+    return _isEditing
+        ? 'Failed to update review ($statusCode).'
+        : 'Failed to submit review ($statusCode).';
+  }
+
+  String? _friendlyReviewError(String? message) {
+    final text = message?.trim();
+    if (text == null || text.isEmpty) return null;
+
+    final normalized = text.toLowerCase();
+    if (normalized.contains('duplicate entry') &&
+        normalized.contains('reviews_booking_id_unique')) {
+      return 'This booking already has a review.';
+    }
+
+    if (normalized.contains('already has a review')) {
+      return 'This booking already has a review.';
+    }
+
+    return text;
   }
 
   void _showSubmitError(String message) {
@@ -384,9 +437,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          "Review",
-          style: TextStyle(
+        title: Text(
+          _isEditing ? "Edit Review" : "Review",
+          style: const TextStyle(
             color: textBlue,
             fontSize: 14,
             fontWeight: FontWeight.w800,
@@ -585,9 +638,9 @@ class _AddReviewPageState extends State<AddReviewPage> {
                       strokeWidth: 2.5,
                     ),
                   )
-                : const Text(
-                    "Post",
-                    style: TextStyle(
+                : Text(
+                    _isEditing ? "Update" : "Post",
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
@@ -600,7 +653,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
   }
 
   Widget _buildPhotoComposer() {
-    if (_selectedImages.isEmpty) {
+    if (_existingImages.isEmpty && _selectedImages.isEmpty) {
       return _PhotoActionButton(
         icon: Icons.camera_alt_outlined,
         label: 'Add photos or videos',
@@ -628,21 +681,186 @@ class _AddReviewPageState extends State<AddReviewPage> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            itemCount: _selectedImages.length + 1,
+            itemCount: _existingImages.length + _selectedImages.length + 1,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
-              if (index == _selectedImages.length) {
+              if (index == _existingImages.length + _selectedImages.length) {
                 return _AddMorePhotoTile(onTap: _showImagePickerOptions);
               }
 
+              if (index < _existingImages.length) {
+                return _ExistingPhotoTile(
+                  imageUrl: _existingImages[index].displayUrl,
+                  onRemove: () {
+                    setState(() {
+                      _existingImages.removeAt(index);
+                    });
+                  },
+                );
+              }
+
+              final localImageIndex = index - _existingImages.length;
               return _SelectedPhotoTile(
-                image: _selectedImages[index],
-                onRemove: () => _removeImage(index),
+                image: _selectedImages[localImageIndex],
+                onRemove: () => _removeImage(localImageIndex),
               );
             },
           ),
         ),
       ],
+    );
+  }
+}
+
+int _intValue(dynamic value) {
+  if (value == null) return 0;
+  if (value is int) return value;
+  if (value is double) return value.toInt();
+  return int.tryParse(value.toString()) ?? 0;
+}
+
+Map<String, dynamic>? _map(dynamic value) {
+  return value is Map<String, dynamic> ? value : null;
+}
+
+List<dynamic> _list(dynamic value) {
+  if (value is List<dynamic>) return value;
+  return const [];
+}
+
+class _ExistingReviewImage {
+  const _ExistingReviewImage({
+    required this.storedValue,
+    required this.displayUrl,
+  });
+
+  final String storedValue;
+  final String displayUrl;
+}
+
+List<_ExistingReviewImage> _reviewImages(Map<String, dynamic> review) {
+  final images = <_ExistingReviewImage>[];
+  final rawImages = [
+    ..._list(review['review_images']),
+    ..._list(review['images']),
+  ];
+
+  for (final item in rawImages) {
+    if (item is String && item.trim().isNotEmpty) {
+      final storedValue = _storedImageValue(item);
+      images.add(
+        _ExistingReviewImage(
+          storedValue: storedValue,
+          displayUrl: ApiConfig.assetUrl(_storagePath(storedValue)),
+        ),
+      );
+      continue;
+    }
+
+    final image = _map(item);
+    final url = [
+      image?['image_url'],
+      image?['url'],
+      image?['path'],
+    ].map((value) => value?.toString().trim() ?? '').firstWhere(
+          (value) => value.isNotEmpty,
+          orElse: () => '',
+        );
+    if (url.isNotEmpty) {
+      final storedValue = _storedImageValue(url);
+      images.add(
+        _ExistingReviewImage(
+          storedValue: storedValue,
+          displayUrl: ApiConfig.assetUrl(_storagePath(storedValue)),
+        ),
+      );
+    }
+  }
+
+  return images;
+}
+
+String _storedImageValue(String value) {
+  final clean = value.trim();
+  final uri = Uri.tryParse(clean);
+  if (uri != null && uri.hasScheme) {
+    final storageIndex = uri.path.indexOf('/storage/');
+    if (storageIndex >= 0) {
+      return uri.path.substring(storageIndex + '/storage/'.length);
+    }
+    return clean;
+  }
+  return clean.replaceFirst(RegExp(r'^/+'), '').replaceFirst(
+        RegExp(r'^storage/'),
+        '',
+      );
+}
+
+String _storagePath(String value) {
+  final clean = value.trim();
+  final uri = Uri.tryParse(clean);
+  if (uri != null && uri.hasScheme) return clean;
+  if (clean.startsWith('/storage/') || clean.startsWith('storage/')) {
+    return clean;
+  }
+  return 'storage/${clean.replaceFirst(RegExp(r'^/+'), '')}';
+}
+
+class _ExistingPhotoTile extends StatelessWidget {
+  const _ExistingPhotoTile({required this.imageUrl, required this.onRemove});
+
+  final String imageUrl;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 74,
+      height: 74,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: 4,
+            right: 4,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: Colors.grey[300],
+                  child: const Icon(Icons.image, color: Colors.grey),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: InkWell(
+              onTap: onRemove,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.14),
+                      offset: const Offset(0, 1),
+                      blurRadius: 4,
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.close, size: 12, color: Colors.black87),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

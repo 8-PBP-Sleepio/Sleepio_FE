@@ -19,7 +19,6 @@ class AddonCard extends StatelessWidget {
   IconData get _icon {
     final title = addon.title.toLowerCase();
 
-    // 🔥 MAPPING BERDASARKAN NAMA DARI DATABASE
     if (title.contains('breakfast')) {
       return Icons.restaurant;
     }
@@ -49,7 +48,6 @@ class AddonCard extends StatelessWidget {
     final title = addon.title.toLowerCase();
     final price = currency.format(addon.price);
 
-    // 🔥 FORMAT LABEL BERDASARKAN TIPE ADDON
     if (title.contains('breakfast')) {
       return '$price / person';
     }

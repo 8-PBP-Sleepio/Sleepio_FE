@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../client/api_config.dart';
+import '../client/booking_client.dart';
 import '../client/hotel_client.dart';
+import '../client/review_interaction_client.dart';
 import '../client/room_client.dart';
 import '../models/addon_model.dart';
 import '../models/hotel_model.dart';
@@ -30,6 +32,8 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   static const Color buttonBlue = Color(0xFF315DBB);
   late Future<List<_BookingHistoryItem>> _historyFuture;
+  final Set<int> _cancellingBookingIds = <int>{};
+  final Set<int> _deletingReviewIds = <int>{};
 
   @override
   void initState() {
@@ -45,7 +49,150 @@ class _HistoryPageState extends State<HistoryPage> {
     await _historyFuture;
   }
 
+  Future<void> _confirmCancelBooking(_BookingHistoryItem item) async {
+    final message = item.wasPaid
+        ? 'This booking will be canceled. Your payment will be refunded.'
+        : 'This booking will be canceled.';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Cancel Booking?'),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('No'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Cancel Booking'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await _cancelBooking(item);
+    }
+  }
+
+  Future<void> _cancelBooking(_BookingHistoryItem item) async {
+    if (_cancellingBookingIds.contains(item.id)) return;
+
+    setState(() {
+      _cancellingBookingIds.add(item.id);
+    });
+
+    try {
+      final response = await BookingClient.cancel(bookingId: item.id);
+      if (!mounted) return;
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _refreshHistory();
+        if (!mounted) return;
+
+        _showMessage(
+          item.wasPaid
+              ? 'Booking canceled. Your payment will be refunded.'
+              : 'Booking canceled.',
+        );
+      } else {
+        _showMessage(_messageFromResponse(response));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cancellingBookingIds.remove(item.id);
+        });
+      }
+    }
+  }
+
+  Future<void> _confirmDeleteReview(_BookingHistoryItem item) async {
+    final review = item.review;
+    if (review == null || review.id == 0) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Delete Review?'),
+          content: const Text('Deleted reviews cannot be restored.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await _deleteReview(item);
+    }
+  }
+
+  Future<void> _deleteReview(_BookingHistoryItem item) async {
+    final review = item.review;
+    if (review == null ||
+        review.id == 0 ||
+        _deletingReviewIds.contains(review.id)) {
+      return;
+    }
+
+    setState(() {
+      _deletingReviewIds.add(review.id);
+    });
+
+    try {
+      await ReviewInteractionClient.deleteReview(review.id);
+      if (!mounted) return;
+
+      await _refreshHistory();
+      if (!mounted) return;
+
+      _showMessage('Review deleted successfully.');
+    } catch (e) {
+      if (!mounted) return;
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deletingReviewIds.remove(review.id);
+        });
+      }
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
   Future<List<_BookingHistoryItem>> _fetchBookings() async {
+    await _refreshProfileForReceipt();
+
     final response = await http
         .get(ApiConfig.uri('my-bookings'), headers: AuthService.authHeaders)
         .timeout(const Duration(seconds: 15));
@@ -83,6 +230,8 @@ class _HistoryPageState extends State<HistoryPage> {
       items.add(_BookingHistoryItem.fromBooking(booking, hotel));
     }
 
+    items.removeWhere((item) => !item.shouldShowInHistory);
+
     items.sort((a, b) {
       final aDate =
           a.createdAt ?? a.checkIn ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -92,6 +241,16 @@ class _HistoryPageState extends State<HistoryPage> {
     });
 
     return items;
+  }
+
+  Future<void> _refreshProfileForReceipt() async {
+    if (AuthService.currentSession == null) return;
+
+    try {
+      await AuthService.fetchProfile();
+    } catch (_) {
+      // Keep booking history usable when the profile endpoint is unavailable.
+    }
   }
 
   Future<int> _resolveHotelId(
@@ -240,6 +399,15 @@ class _HistoryPageState extends State<HistoryPage> {
                               showReviewButton:
                                   visibleBookings[index].canReview,
                               onReviewSubmitted: _refreshHistory,
+                              onReviewChanged: _refreshHistory,
+                              isCancelling: _cancellingBookingIds.contains(
+                                visibleBookings[index].id,
+                              ),
+                              isDeletingReview: _deletingReviewIds.contains(
+                                visibleBookings[index].review?.id,
+                              ),
+                              onCancel: _confirmCancelBooking,
+                              onDeleteReview: _confirmDeleteReview,
                             );
                           },
                         ),
@@ -261,6 +429,10 @@ class _BookingHistoryItem {
     required this.roomName,
     required this.statusLabel,
     required this.canReview,
+    required this.canCancel,
+    required this.wasPaid,
+    required this.isCancelled,
+    required this.hasSelectedPayment,
     required this.nights,
     required this.roomPrice,
     required this.addonPrice,
@@ -280,6 +452,10 @@ class _BookingHistoryItem {
   final String roomName;
   final String statusLabel;
   final bool canReview;
+  final bool canCancel;
+  final bool wasPaid;
+  final bool isCancelled;
+  final bool hasSelectedPayment;
   final int nights;
   final int roomPrice;
   final int addonPrice;
@@ -292,7 +468,10 @@ class _BookingHistoryItem {
   final DateTime? createdAt;
   final _ReviewSummary? review;
 
-  bool get hasBookingDocument => bookingCode.trim().isNotEmpty;
+  bool get shouldShowInHistory => hasSelectedPayment || wasPaid || isCancelled;
+
+  bool get hasBookingDocument =>
+      bookingCode.trim().isNotEmpty && wasPaid && !isCancelled;
 
   DateTime get receiptCheckIn => checkIn ?? createdAt ?? DateTime.now();
 
@@ -361,12 +540,27 @@ class _BookingHistoryItem {
     final roomPrice = roomSubtotal > 0
         ? roomSubtotal
         : _nonNegative(totalPrice - addonPrice - adminFee);
-    final status = _firstText([
+    final bookingStatus = _firstText([
       booking['status'],
       booking['booking_status'],
+    ]);
+    final paymentStatus = _firstText([
       payment?['payment_status'],
       booking['payment_status'],
     ]);
+    final status = _firstText([bookingStatus, paymentStatus]);
+    final wasPaid =
+        BookingStatusUtils.isPaid(bookingStatus) ||
+        BookingStatusUtils.isPaid(paymentStatus);
+    final isCancelled =
+        BookingStatusUtils.isCancelled(bookingStatus) ||
+        BookingStatusUtils.isCancelled(paymentStatus);
+    final paymentMethod = _firstText([
+      payment?['payment_method'],
+      booking['payment_method'],
+      payment?['method'],
+    ]);
+    final hasSelectedPayment = paymentMethod.isNotEmpty;
 
     return _BookingHistoryItem(
       id: _intValue(booking['id']),
@@ -382,18 +576,24 @@ class _BookingHistoryItem {
         booking['room_name'],
       ], fallback: 'Room'),
       statusLabel: status.isEmpty ? 'Booked' : _titleCase(status),
-      canReview: BookingStatusUtils.canReview(status),
+      canReview: BookingStatusUtils.canReviewAfterPaidStay(
+        bookingStatus: bookingStatus,
+        paymentStatus: paymentStatus,
+        checkOut: checkOut,
+      ),
+      canCancel: BookingStatusUtils.canCancel(status, checkIn: checkIn),
+      wasPaid: wasPaid,
+      isCancelled: isCancelled,
+      hasSelectedPayment: hasSelectedPayment,
       nights: _nightsValue(booking, checkIn, checkOut),
       roomPrice: roomPrice,
       addonPrice: addonPrice,
       adminFee: adminFee,
-      totalPrice: totalPrice > 0 ? totalPrice : roomPrice + addonPrice + adminFee,
+      totalPrice: totalPrice > 0
+          ? totalPrice
+          : roomPrice + addonPrice + adminFee,
       selectedAddons: selectedAddons,
-      paymentMethod: _firstText([
-        payment?['payment_method'],
-        booking['payment_method'],
-        payment?['method'],
-      ], fallback: status.isEmpty ? 'Paid' : _titleCase(status)),
+      paymentMethod: paymentMethod.isEmpty ? 'Paid' : paymentMethod,
       checkIn: checkIn,
       checkOut: checkOut,
       createdAt: _parseDate(booking['created_at']),
@@ -404,16 +604,20 @@ class _BookingHistoryItem {
 
 class _ReviewSummary {
   const _ReviewSummary({
+    required this.id,
     required this.reviewerName,
     required this.rating,
     required this.comment,
     required this.images,
+    required this.rawReview,
   });
 
+  final int id;
   final String reviewerName;
   final double rating;
   final String comment;
   final List<String> images;
+  final Map<String, dynamic> rawReview;
 
   factory _ReviewSummary.fromBooking(Map<String, dynamic> booking) {
     final review =
@@ -423,15 +627,18 @@ class _ReviewSummary {
 
     if (review == null) {
       return const _ReviewSummary(
+        id: 0,
         reviewerName: '',
         rating: 0,
         comment: '',
         images: [],
+        rawReview: <String, dynamic>{},
       );
     }
 
     final user = _map(review['user']);
     return _ReviewSummary(
+      id: _intValue(review['id']),
       reviewerName: _firstText([
         review['user_name'],
         user?['name'],
@@ -440,6 +647,7 @@ class _ReviewSummary {
       rating: _doubleValue(review['rating']),
       comment: _firstText([review['comment'], review['review']]),
       images: _reviewImages(review),
+      rawReview: Map<String, dynamic>.from(review),
     );
   }
 
@@ -495,11 +703,21 @@ class _HistoryCard extends StatelessWidget {
     required this.item,
     required this.showReviewButton,
     required this.onReviewSubmitted,
+    required this.onReviewChanged,
+    required this.isCancelling,
+    required this.isDeletingReview,
+    required this.onCancel,
+    required this.onDeleteReview,
   });
 
   final _BookingHistoryItem item;
   final bool showReviewButton;
   final Future<void> Function() onReviewSubmitted;
+  final Future<void> Function() onReviewChanged;
+  final bool isCancelling;
+  final bool isDeletingReview;
+  final Future<void> Function(_BookingHistoryItem item) onCancel;
+  final Future<void> Function(_BookingHistoryItem item) onDeleteReview;
 
   void _openQr(BuildContext context) {
     Navigator.push(
@@ -531,6 +749,25 @@ class _HistoryCard extends StatelessWidget {
         builder: (_) => ReceiptPdfPreviewPage(receiptData: item.receiptData),
       ),
     );
+  }
+
+  Future<void> _openEditReview(BuildContext context) async {
+    final review = item.review;
+    if (review == null || review.id == 0) return;
+
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddReviewPage(
+          hotel: item.hotel,
+          bookingId: item.id,
+          reviewId: review.id,
+          initialReview: review.rawReview,
+        ),
+      ),
+    );
+
+    if (updated == true) await onReviewChanged();
   }
 
   @override
@@ -613,9 +850,41 @@ class _HistoryCard extends StatelessWidget {
               ],
             ),
           ],
+          if (item.canCancel) ...[
+            const SizedBox(height: 8),
+            _BookingActionButton(
+              icon: Icons.cancel_outlined,
+              label: isCancelling ? 'Cancelling...' : 'Cancel Booking',
+              foregroundColor: Colors.red,
+              onPressed: isCancelling ? null : () => onCancel(item),
+            ),
+          ],
           if (item.review != null && item.review!.hasContent) ...[
             const SizedBox(height: 10),
             _ReviewBlock(review: item.review!),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _BookingActionButton(
+                    icon: Icons.edit_outlined,
+                    label: 'Edit Review',
+                    onPressed: () => _openEditReview(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _BookingActionButton(
+                    icon: Icons.delete_outline,
+                    label: isDeletingReview ? 'Deleting...' : 'Delete Review',
+                    foregroundColor: Colors.red,
+                    onPressed: isDeletingReview
+                        ? null
+                        : () => onDeleteReview(item),
+                  ),
+                ),
+              ],
+            ),
           ],
         ],
       ),
@@ -628,11 +897,13 @@ class _BookingActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.foregroundColor,
   });
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -646,8 +917,10 @@ class _BookingActionButton extends StatelessWidget {
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
         ),
         style: OutlinedButton.styleFrom(
-          foregroundColor: _HistoryPageState.buttonBlue,
-          side: const BorderSide(color: _HistoryPageState.buttonBlue),
+          foregroundColor: foregroundColor ?? _HistoryPageState.buttonBlue,
+          side: BorderSide(
+            color: foregroundColor ?? _HistoryPageState.buttonBlue,
+          ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           padding: const EdgeInsets.symmetric(horizontal: 10),
         ),
@@ -1046,7 +1319,7 @@ List<String> _reviewImages(Map<String, dynamic> review) {
 
   for (final item in rawImages) {
     if (item is String && item.trim().isNotEmpty) {
-      images.add(item.trim());
+      images.add(ApiConfig.assetUrl(_storagePath(item)));
       continue;
     }
 
@@ -1056,8 +1329,18 @@ List<String> _reviewImages(Map<String, dynamic> review) {
       image?['url'],
       image?['path'],
     ]);
-    if (url.isNotEmpty) images.add(url);
+    if (url.isNotEmpty) images.add(ApiConfig.assetUrl(_storagePath(url)));
   }
 
   return images;
+}
+
+String _storagePath(String value) {
+  final clean = value.trim();
+  final uri = Uri.tryParse(clean);
+  if (uri != null && uri.hasScheme) return clean;
+  if (clean.startsWith('/storage/') || clean.startsWith('storage/')) {
+    return clean;
+  }
+  return 'storage/${clean.replaceFirst(RegExp(r'^/+'), '')}';
 }

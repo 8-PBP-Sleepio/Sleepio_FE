@@ -1,9 +1,9 @@
 class ApiConfig {
   const ApiConfig._();
 
-  static const String _defaultScheme = 'http';
-  static const String _defaultHost = '10.32.245.103';
-  static const String _defaultPort = '8000';
+  static const String _defaultScheme = 'https';
+  static const String _defaultHost = 'zombie-imprint-safeness.ngrok-free.dev';
+  static const String _defaultPort = '';
   static const String _defaultPath = 'api';
 
   static const String _definedBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -46,6 +46,20 @@ class ApiConfig {
     return Uri.parse(
       '$baseUrl/$cleanPath',
     ).replace(queryParameters: queryParameters);
+  }
+
+  static String assetUrl(String value) {
+    final cleanValue = value.trim();
+    if (cleanValue.isEmpty) return '';
+
+    final parsed = Uri.tryParse(cleanValue);
+    if (parsed != null && parsed.hasScheme) return cleanValue;
+
+    final baseUri = Uri.parse(baseUrl);
+    final rootUri = baseUri.replace(path: '/', query: '', fragment: '');
+    return rootUri
+        .resolve(cleanValue.replaceFirst(RegExp(r'^/+'), ''))
+        .toString();
   }
 
   static String _normalizeBaseUrl(String value) {

@@ -354,6 +354,11 @@ class AuthService {
       );
 
       currentSession = session;
+      try {
+        await fetchProfile();
+      } catch (_) {
+        // Keep the authenticated session even if the profile endpoint is unavailable.
+      }
       return session;
     } on TimeoutException {
       throw AuthException(

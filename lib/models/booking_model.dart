@@ -10,7 +10,7 @@ class BookingModel {
   final int subtotal;
   final int adminFee;
   final int totalPrice;
-  final String status; // pending/paid/completed/cancelled
+  final String status;
   final String? qrCode;
   final String? pdfReceipt;
   final List<BookingAddonModel> addons;
@@ -42,9 +42,9 @@ class BookingModel {
     checkOut: DateTime.parse(json["check_out"]),
     totalNight: json["total_night"],
     guestTotal: json["guest_total"],
-    subtotal: _toInt(json["subtotal"]), // ← TAMBAHKAN PARSING
-    adminFee: _toInt(json["admin_fee"]), // ← TAMBAHKAN PARSING
-    totalPrice: _toInt(json["total_price"]), // ← TAMBAHKAN PARSING
+    subtotal: _toInt(json["subtotal"]),
+    adminFee: _toInt(json["admin_fee"]),
+    totalPrice: _toInt(json["total_price"]),
     status: json["status"],
     qrCode: json["qr_code"],
     pdfReceipt: json["pdf_receipt"],
@@ -55,12 +55,10 @@ class BookingModel {
         : [],
   );
 
-  // 🔥 FUNGSI HELPER UNTUK PARSE STRING KE INT
   static int _toInt(dynamic value) {
     if (value == null) return 0;
     if (value is int) return value;
     if (value is String) {
-      // Hilangkan titik dan koma, lalu parse
       final cleanValue = value.replaceAll('.', '').replaceAll(',', '');
       return int.parse(double.parse(cleanValue).toStringAsFixed(0));
     }
@@ -92,7 +90,7 @@ class BookingAddonModel {
         bookingId: json["booking_id"],
         addonId: json["addon_id"],
         quantity: json["qty"],
-        subtotal: _toInt(json["subtotal"]), // ← TAMBAHKAN PARSING
+        subtotal: _toInt(json["subtotal"]),
         addonName: json["addon_name"],
       );
 

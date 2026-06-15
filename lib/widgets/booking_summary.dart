@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/addon_model.dart';
+import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 
-class BookingSummary extends StatelessWidget {
+class BookingSummary extends StatefulWidget {
   final String roomName;
   final int nights;
   final int roomPrice;
@@ -27,6 +28,45 @@ class BookingSummary extends StatelessWidget {
   });
 
   @override
+  State<BookingSummary> createState() => _BookingSummaryState();
+}
+
+class _BookingSummaryState extends State<BookingSummary> {
+  String _phone = _readPhone(AuthService.currentSession?.user);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfilePhone();
+  }
+
+  Future<void> _loadProfilePhone() async {
+    if (AuthService.currentSession == null) return;
+
+    try {
+      final profile = await AuthService.fetchProfile();
+      if (!mounted) return;
+      setState(() => _phone = _readPhone(profile));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _phone = _readPhone(AuthService.currentSession?.user));
+    }
+  }
+
+  static String _readPhone(Map<String, dynamic>? user) {
+    if (user == null) return '';
+
+    for (final key in const ['phone', 'phone_number', 'no_hp']) {
+      final value = user[key]?.toString().trim();
+      if (value != null && value.isNotEmpty && value.toLowerCase() != 'null') {
+        return value;
+      }
+    }
+
+    return '';
+  }
+
+  @override
   Widget build(BuildContext context) {
     final currency = NumberFormat.currency(
       locale: 'id_ID',
@@ -34,8 +74,8 @@ class BookingSummary extends StatelessWidget {
       decimalDigits: 0,
     );
 
-    final int adminFee = (totalPrice * 0.02).round();
-    final int grandTotal = totalPrice + adminFee;
+    final int adminFee = (widget.totalPrice * 0.02).round();
+    final int grandTotal = widget.totalPrice + adminFee;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -69,14 +109,14 @@ class BookingSummary extends StatelessWidget {
             icon: Icons.calendar_month_outlined,
             label: "Dates",
             value:
-                "${DateFormat('dd MMM').format(checkIn)} - ${DateFormat('dd MMM yyyy').format(checkOut)}",
+                "${DateFormat('dd MMM').format(widget.checkIn)} - ${DateFormat('dd MMM yyyy').format(widget.checkOut)}",
           ),
 
           // ROOM
           _bookingRow(
             icon: Icons.bed_outlined,
             label: "Room Type",
-            value: roomName,
+            value: widget.roomName,
           ),
 
           // ADDON
@@ -87,7 +127,7 @@ class BookingSummary extends StatelessWidget {
           //       ? "-"
           //       : "${selectedAddons.first.title} x${selectedAddons.first.qty}",
           // ),
-          if (addonPrice > 0)
+          if (widget.addonPrice > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
 
@@ -110,12 +150,12 @@ class BookingSummary extends StatelessWidget {
                   Expanded(
                     flex: 2,
 
-                    child: selectedAddons.isEmpty
+                    child: widget.selectedAddons.isEmpty
                         ? const Text("-", textAlign: TextAlign.right)
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
 
-                            children: selectedAddons.map((addon) {
+                            children: widget.selectedAddons.map((addon) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
 
@@ -139,7 +179,7 @@ class BookingSummary extends StatelessWidget {
           _bookingRow(
             icon: Icons.phone_outlined,
             label: "Phone",
-            value: "082345869314",
+            value: _phone.isEmpty ? "-" : _phone,
           ),
 
           const SizedBox(height: 14),
@@ -156,15 +196,15 @@ class BookingSummary extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          _priceRow("Room Price", currency.format(roomPrice)),
+          _priceRow("Room Price", currency.format(widget.roomPrice)),
 
           const SizedBox(height: 8),
 
-          _priceRow("Add-ons", currency.format(addonPrice)),
+          _priceRow("Add-ons", currency.format(widget.addonPrice)),
 
           const SizedBox(height: 8),
 
-          _priceRow("Subtotal", currency.format(totalPrice)),
+          _priceRow("Subtotal", currency.format(widget.totalPrice)),
 
           const SizedBox(height: 8),
 

@@ -43,9 +43,8 @@ class RoomCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 🔥 TAMPILKAN ROOM TYPE NAME
                   Text(
-                    room.roomTypeName, // ← Standard, Deluxe, Suite, dll
+                    room.title.isNotEmpty ? room.title : room.roomTypeName,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,

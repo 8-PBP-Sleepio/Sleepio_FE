@@ -6,6 +6,7 @@ import '../../models/hotel_model.dart';
 import '../../navigation/sleepio_navigation.dart';
 import '../../services/auth_service.dart';
 import '../../utils/booking_status_utils.dart';
+import '../../widgets/inline_error_box.dart';
 import '../../widgets/sleepio_bottom_navigation_bar.dart';
 import 'add_review_page.dart';
 import 'review_detail_page.dart';
@@ -37,6 +38,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
   bool _isLoading = true;
   bool _isOpeningReview = false;
   String? _error;
+  String? _writeReviewError;
   String _selectedFilter = 'Latest';
   final List<String> _filters = ['Latest', 'Most popular', 'Picture'];
 
@@ -54,7 +56,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     try {
       await Future.wait([_loadReviews(), _loadHotelStats()]);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Terjadi kesalahan. Coba lagi.');
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -102,24 +104,29 @@ class _ReviewsPageState extends State<ReviewsPage> {
     if (_isOpeningReview) return;
 
     if (AuthService.currentSession == null) {
-      _showMessage('Please login first to write a review.');
+      _setWriteReviewError('Please login first to write a review.');
       return;
     }
 
     final hotel = _hotel;
     if (hotel == null) {
-      _showMessage('Hotel data is still loading. Please try again.');
+      _setWriteReviewError('Please wait a moment, then try again.');
       return;
     }
 
-    setState(() => _isOpeningReview = true);
+    setState(() {
+      _isOpeningReview = true;
+      _writeReviewError = null;
+    });
     try {
       final response = await http
           .get(ApiConfig.uri('my-bookings'), headers: AuthService.authHeaders)
           .timeout(const Duration(seconds: 15));
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        _showMessage('Unable to check your bookings.');
+        _setWriteReviewError(
+          'We could not verify your bookings right now. Try again.',
+        );
         return;
       }
 
@@ -127,16 +134,23 @@ class _ReviewsPageState extends State<ReviewsPage> {
       final bookings = _readDataList(
         decoded is Map<String, dynamic> ? decoded['data'] : null,
       );
-      final booking = bookings
+      final hotelBookings = bookings
           .whereType<Map<String, dynamic>>()
+          .where((booking) => _bookingHotelId(booking) == widget.hotelId)
+          .toList();
+      final reviewedBookingIds = _reviewedBookingIds();
+      final booking = hotelBookings
           .where(_isReviewableBookingForHotel)
+          .where((booking) => !_isReviewedBooking(booking, reviewedBookingIds))
           .cast<Map<String, dynamic>?>()
           .firstWhere((booking) => booking != null, orElse: () => null);
 
       if (!mounted) return;
 
       if (booking == null) {
-        _showMessage('Reviews can be posted from a paid booking.');
+        _setWriteReviewError(
+          _reviewUnavailableMessage(hotelBookings, reviewedBookingIds),
+        );
         return;
       }
 
@@ -148,17 +162,85 @@ class _ReviewsPageState extends State<ReviewsPage> {
         ),
       );
 
-      if (submitted == true) await _loadData();
+      if (submitted == true) {
+        setState(() => _writeReviewError = null);
+        await _loadData();
+      }
     } catch (_) {
-      if (mounted) _showMessage('Unable to open review form.');
+      if (mounted) {
+        _setWriteReviewError(
+          'Something went wrong while opening the review form.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isOpeningReview = false);
     }
   }
 
+  String _reviewUnavailableMessage(
+    List<Map<String, dynamic>> hotelBookings,
+    Set<int> reviewedBookingIds,
+  ) {
+    if (hotelBookings.isEmpty) {
+      return 'You can write a review after completing a paid booking at this hotel.';
+    }
+
+    if (hotelBookings.any((booking) {
+      return _isReviewableBookingForHotel(booking) &&
+          _isReviewedBooking(booking, reviewedBookingIds);
+    })) {
+      return 'You have already reviewed your eligible booking for this hotel.';
+    }
+
+    final hasPaidBooking = hotelBookings.any((booking) {
+      final payment = _asMap(booking['payment']);
+      return BookingStatusUtils.isPaid(booking['status']) ||
+          BookingStatusUtils.isPaid(booking['booking_status']) ||
+          BookingStatusUtils.isPaid(payment?['payment_status']) ||
+          BookingStatusUtils.isPaid(booking['payment_status']);
+    });
+
+    if (!hasPaidBooking) {
+      return 'Only paid or completed bookings can be reviewed.';
+    }
+
+    final hasFutureCheckout = hotelBookings.any((booking) {
+      final checkOut = _parseDate(booking['check_out']);
+      if (checkOut == null) return false;
+      final checkoutDate = DateTime(checkOut.year, checkOut.month, checkOut.day);
+      final today = DateTime.now();
+      final todayDate = DateTime(today.year, today.month, today.day);
+      return !todayDate.isAfter(checkoutDate);
+    });
+
+    if (hasFutureCheckout) {
+      return 'Reviews can be posted after your check-out date.';
+    }
+
+    return 'No eligible booking was found for this hotel.';
+  }
+
+  void _setWriteReviewError(String message) {
+    if (!mounted) return;
+    setState(() => _writeReviewError = message);
+  }
+
   bool _isReviewableBookingForHotel(Map<String, dynamic> booking) {
-    final status = booking['status'] ?? booking['booking_status'];
-    if (!BookingStatusUtils.canReview(status)) {
+    final payment = _asMap(booking['payment']);
+    final bookingStatus = _firstText([
+      booking['status'],
+      booking['booking_status'],
+    ]);
+    final paymentStatus = _firstText([
+      payment?['payment_status'],
+      booking['payment_status'],
+    ]);
+    final checkOut = _parseDate(booking['check_out']);
+    if (!BookingStatusUtils.canReviewAfterPaidStay(
+      bookingStatus: bookingStatus,
+      paymentStatus: paymentStatus,
+      checkOut: checkOut,
+    )) {
       return false;
     }
 
@@ -168,10 +250,35 @@ class _ReviewsPageState extends State<ReviewsPage> {
     return _bookingHotelId(booking) == widget.hotelId;
   }
 
+  DateTime? _parseDate(dynamic value) {
+    final text = value?.toString();
+    if (text == null || text.isEmpty) return null;
+    return DateTime.tryParse(text);
+  }
+
   bool _hasReview(Map<String, dynamic> booking) {
     return _asMap(booking['review']) != null ||
         _asMap(booking['latest_review']) != null ||
         _readDataList(booking['reviews']).isNotEmpty;
+  }
+
+  bool _isReviewedBooking(
+    Map<String, dynamic> booking,
+    Set<int> reviewedBookingIds,
+  ) {
+    final bookingId = _parseInt(booking['id']);
+    if (bookingId == 0) return false;
+    return _hasReview(booking) || reviewedBookingIds.contains(bookingId);
+  }
+
+  Set<int> _reviewedBookingIds() {
+    return _reviews
+        .map((review) {
+          final booking = _asMap(review['booking']);
+          return _parseInt(review['booking_id'] ?? booking?['id']);
+        })
+        .where((bookingId) => bookingId != 0)
+        .toSet();
   }
 
   int _bookingHotelId(Map<String, dynamic> booking) {
@@ -211,14 +318,36 @@ class _ReviewsPageState extends State<ReviewsPage> {
     return int.tryParse(value.toString()) ?? 0;
   }
 
-  void _showMessage(String message) {
-    if (!mounted) return;
+  String _firstText(List<dynamic> values, {String fallback = ''}) {
+    for (final value in values) {
+      final text = value?.toString().trim();
+      if (text != null && text.isNotEmpty) return text;
+    }
+    return fallback;
+  }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-      );
+  String _imageUrl(dynamic value) {
+    if (value is String) return ApiConfig.assetUrl(_storagePath(value));
+
+    final image = _asMap(value);
+    final url = _firstText([
+      image?['image_url'],
+      image?['url'],
+      image?['path'],
+    ]);
+    if (url.isEmpty) return '';
+
+    return ApiConfig.assetUrl(_storagePath(url));
+  }
+
+  String _storagePath(String value) {
+    final clean = value.trim();
+    final uri = Uri.tryParse(clean);
+    if (uri != null && uri.hasScheme) return clean;
+    if (clean.startsWith('/storage/') || clean.startsWith('storage/')) {
+      return clean;
+    }
+    return 'storage/${clean.replaceFirst(RegExp(r'^/+'), '')}';
   }
 
   Future<void> _loadReviews() async {
@@ -301,7 +430,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                   padding: EdgeInsets.all(32),
                   child: Center(
                     child: Text(
-                      'Belum ada review.',
+                      'No reviews yet.',
                       style: TextStyle(color: textGrey),
                     ),
                   ),
@@ -472,34 +601,43 @@ class _ReviewsPageState extends State<ReviewsPage> {
   Widget _buildReviewsHeader() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Semua Ulasan',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: textDark,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'All Reviews',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: textDark,
+                ),
+              ),
+              GestureDetector(
+                onTap: _openWriteReview,
+                child: _isOpeningReview
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Write Review',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: primaryBlue,
+                        ),
+                      ),
+              ),
+            ],
           ),
-          GestureDetector(
-            onTap: _openWriteReview,
-            child: _isOpeningReview
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(
-                    'Tulis Ulasan',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: primaryBlue,
-                    ),
-                  ),
-          ),
+          if (_writeReviewError != null) ...[
+            const SizedBox(height: 10),
+            InlineErrorBox(message: _writeReviewError!),
+          ],
         ],
       ),
     );
@@ -514,7 +652,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
           const SizedBox(height: 12),
           Text(_error!),
           const SizedBox(height: 12),
-          ElevatedButton(onPressed: _loadData, child: const Text('Coba Lagi')),
+          ElevatedButton(onPressed: _loadData, child: const Text('Try Again')),
         ],
       ),
     );
@@ -644,8 +782,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                 scrollDirection: Axis.horizontal,
                 itemCount: reviewImages.length,
                 itemBuilder: (_, i) {
-                  final imageUrl =
-                      reviewImages[i]['image_url'] as String? ?? '';
+                  final imageUrl = _imageUrl(reviewImages[i]);
                   return Container(
                     margin: const EdgeInsets.only(right: 8),
                     width: 84,
@@ -826,7 +963,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: Image.network(
-          images[0]['image_url'] as String? ?? '',
+          _imageUrl(images[0]),
           width: double.infinity,
           height: 200,
           fit: BoxFit.cover,
@@ -842,7 +979,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     if (images.length == 2) {
       return Row(
         children: List.generate(2, (i) {
-          final url = images[i]['image_url'] as String? ?? '';
+          final url = _imageUrl(images[i]);
           return Expanded(
             child: Container(
               margin: EdgeInsets.only(
@@ -879,7 +1016,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                   bottomLeft: Radius.circular(10),
                 ),
                 child: Image.network(
-                  images[0]['image_url'] as String? ?? '',
+                  _imageUrl(images[0]),
                   height: 140,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
@@ -898,7 +1035,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
                   bottomRight: Radius.circular(10),
                 ),
                 child: Image.network(
-                  images[1]['image_url'] as String? ?? '',
+                  _imageUrl(images[1]),
                   height: 140,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
@@ -915,7 +1052,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.network(
-            images[2]['image_url'] as String? ?? '',
+            _imageUrl(images[2]),
             width: double.infinity,
             height: 140,
             fit: BoxFit.cover,
@@ -936,7 +1073,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
       final images = review['review_images'] as List<dynamic>? ?? [];
       for (final img in images) {
         allPhotos.add({
-          'image_url': img['image_url'] as String? ?? '',
+          'image_url': _imageUrl(img),
           'review': review,
         });
       }
@@ -947,7 +1084,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
         padding: EdgeInsets.all(32),
         child: Center(
           child: Text(
-            'Belum ada foto.',
+            'No photos yet.',
             style: TextStyle(color: Color(0xFF8A8A8A)),
           ),
         ),
@@ -998,18 +1135,20 @@ class _ReviewsPageState extends State<ReviewsPage> {
       final now = DateTime.now();
       final diff = now.difference(date);
       if (diff.inDays >= 30) {
-        return '${(diff.inDays / 30).floor()} bulan yang lalu';
+        final months = (diff.inDays / 30).floor();
+        return '$months month${months == 1 ? '' : 's'} ago';
       }
       if (diff.inDays >= 7) {
-        return '${(diff.inDays / 7).floor()} minggu yang lalu';
+        final weeks = (diff.inDays / 7).floor();
+        return '$weeks week${weeks == 1 ? '' : 's'} ago';
       }
       if (diff.inDays >= 1) {
-        return '${diff.inDays} hari yang lalu';
+        return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
       }
       if (diff.inHours >= 1) {
-        return '${diff.inHours} jam yang lalu';
+        return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
       }
-      return 'Baru saja';
+      return 'Just now';
     } catch (_) {
       return '';
     }

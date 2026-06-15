@@ -7,7 +7,7 @@ class RoomModel {
   final String description;
   final int pricePerNight;
   final int availableRoom;
-  final String roomTypeName; // ← dari room_types.name
+  final String roomTypeName;
 
   RoomModel({
     required this.id,
@@ -21,13 +21,11 @@ class RoomModel {
   });
 
   factory RoomModel.fromJson(Map<String, dynamic> json) {
-    // 🔥 Ambil room_type.name dari relasi
     String typeName = "Room";
 
     if (json["room_type"] != null && json["room_type"]["name"] != null) {
       typeName = json["room_type"]["name"];
     } else {
-      // Fallback: pakai title dari rooms atau default
       typeName = json["title"] ?? "Room";
     }
 

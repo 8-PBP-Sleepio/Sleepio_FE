@@ -9,7 +9,7 @@ import '../../widgets/inline_error_box.dart';
 import 'dart:convert';
 
 class CheckoutPage extends StatefulWidget {
-  final int bookingId; // ← TAMBAHKAN INI
+  final int bookingId;
   final String bookingCode;
   final String roomName;
   final int nights;
@@ -25,7 +25,7 @@ class CheckoutPage extends StatefulWidget {
 
   const CheckoutPage({
     super.key,
-    required this.bookingId, // ← TAMBAHKAN
+    required this.bookingId,
     required this.bookingCode,
     required this.roomName,
     required this.nights,
@@ -71,7 +71,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final grandTotal = widget.totalPrice + adminFee;
 
     try {
-      // 🔥 PANGGIL API PAYMENT
       final response = await PaymentClient.create(
         bookingId: widget.bookingId,
         paymentMethod: selectedPayment,
@@ -83,7 +82,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final data = json.decode(response.body);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        // Navigasi ke halaman sukses
         if (selectedPayment == "QRIS") {
           Navigator.pushReplacement(
             context,

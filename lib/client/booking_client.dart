@@ -39,6 +39,19 @@ class BookingClient {
     }
   }
 
+  static Future<Response> cancel({required int bookingId}) async {
+    try {
+      final response = await delete(
+        ApiConfig.uri('bookings/$bookingId'),
+        headers: AuthService.authHeaders,
+      );
+
+      return response;
+    } catch (e) {
+      return Future.error(e.toString());
+    }
+  }
+
   static String _formatDate(DateTime date) {
     return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
   }

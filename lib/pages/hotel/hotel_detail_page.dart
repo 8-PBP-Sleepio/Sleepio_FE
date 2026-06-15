@@ -102,7 +102,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
         _loadRecommendations(),
       ]);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Terjadi kesalahan. Coba lagi.');
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -247,7 +247,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           const SizedBox(height: 16),
           Text(_error!),
           const SizedBox(height: 16),
-          ElevatedButton(onPressed: _loadData, child: const Text('Coba Lagi')),
+          ElevatedButton(onPressed: _loadData, child: const Text('Try Again')),
         ],
       ),
     );
@@ -937,7 +937,7 @@ class _HotelDetailPageState extends State<HotelDetailPage> {
           const SizedBox(height: 12),
           if (_reviews.isEmpty)
             const Text(
-              'Belum ada review.',
+              'No reviews yet.',
               style: TextStyle(fontSize: 13, color: textGrey),
             )
           else

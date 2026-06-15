@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../client/api_config.dart';
 import '../../client/review_interaction_client.dart';
 import '../../navigation/sleepio_navigation.dart';
 import '../../services/auth_service.dart';
@@ -23,6 +24,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   static const Color orangeColor = Color(0xFFE8650A);
 
   final TextEditingController _commentController = TextEditingController();
+  final FocusNode _commentFocusNode = FocusNode();
   late Map<String, dynamic> _review;
   bool _isRefreshing = false;
   bool _isLikeBusy = false;
@@ -39,6 +41,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
   @override
   void dispose() {
     _commentController.dispose();
+    _commentFocusNode.dispose();
     super.dispose();
   }
 
@@ -50,17 +53,17 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
       final diff = now.difference(date);
       if (diff.inDays >= 30) {
         final months = (diff.inDays / 30).floor();
-        return '$months bulan yang lalu';
+        return '$months month${months == 1 ? '' : 's'} ago';
       } else if (diff.inDays >= 7) {
         final weeks = (diff.inDays / 7).floor();
-        return '$weeks minggu yang lalu';
+        return '$weeks week${weeks == 1 ? '' : 's'} ago';
       } else if (diff.inDays >= 1) {
-        return '${diff.inDays} hari yang lalu';
+        return '${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
       } else {
-        return 'Baru saja';
+        return 'Just now';
       }
     } catch (_) {
-      return '1 minggu yang lalu';
+      return '1 week ago';
     }
   }
 
@@ -107,6 +110,38 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     if (value is int) return value == 1;
     final normalized = value?.toString().toLowerCase().trim();
     return normalized == 'true' || normalized == '1';
+  }
+
+  String _firstText(List<dynamic> values, {String fallback = ''}) {
+    for (final value in values) {
+      final text = value?.toString().trim();
+      if (text != null && text.isNotEmpty) return text;
+    }
+    return fallback;
+  }
+
+  String _imageUrl(dynamic value) {
+    if (value is String) return ApiConfig.assetUrl(_storagePath(value));
+
+    final image = value is Map<String, dynamic> ? value : null;
+    final url = _firstText([
+      image?['image_url'],
+      image?['url'],
+      image?['path'],
+    ]);
+    if (url.isEmpty) return '';
+
+    return ApiConfig.assetUrl(_storagePath(url));
+  }
+
+  String _storagePath(String value) {
+    final clean = value.trim();
+    final uri = Uri.tryParse(clean);
+    if (uri != null && uri.hasScheme) return clean;
+    if (clean.startsWith('/storage/') || clean.startsWith('storage/')) {
+      return clean;
+    }
+    return 'storage/${clean.replaceFirst(RegExp(r'^/+'), '')}';
   }
 
   int get _reviewId => _parseInt(_review['id']);
@@ -197,6 +232,18 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
       ..showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
+  }
+
+  void _replyTo(String name) {
+    final prefix = '@$name ';
+    _commentController.text = prefix;
+    _commentController.selection = TextSelection.collapsed(
+      offset: prefix.length,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FocusScope.of(context).requestFocus(_commentFocusNode);
+    });
   }
 
   @override
@@ -387,7 +434,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                     const Divider(),
                     const SizedBox(height: 16),
                     const Text(
-                      'Komentar',
+                      'Comments',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -407,7 +454,6 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               ),
             ),
           ),
-          // Input komentar
           _buildCommentInput(),
         ],
       ),
@@ -420,7 +466,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Image.network(
-          images[0]['image_url'] as String? ?? '',
+          _imageUrl(images[0]),
           width: double.infinity,
           height: 200,
           fit: BoxFit.cover,
@@ -436,7 +482,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     if (images.length == 2) {
       return Row(
         children: images.map((img) {
-          final url = img['image_url'] as String? ?? '';
+          final url = _imageUrl(img);
           return Expanded(
             child: Container(
               margin: EdgeInsets.only(
@@ -471,7 +517,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  images[0]['image_url'] as String? ?? '',
+                  _imageUrl(images[0]),
                   height: 160,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
@@ -487,7 +533,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.network(
-                  images[1]['image_url'] as String? ?? '',
+                  _imageUrl(images[1]),
                   height: 160,
                   fit: BoxFit.cover,
                   errorBuilder: (_, _, _) => Container(
@@ -505,7 +551,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Image.network(
-              images[2]['image_url'] as String? ?? '',
+              _imageUrl(images[2]),
               width: double.infinity,
               height: 160,
               fit: BoxFit.cover,
@@ -581,6 +627,21 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                 height: 1.5,
               ),
             ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => _replyTo(comment['name'] as String),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(44, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: primaryBlue,
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              child: const Text('Reply'),
+            ),
           ],
         ),
       );
@@ -646,14 +707,20 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                     height: 1.5,
                   ),
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Balas',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: primaryBlue,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => _replyTo(comment['name'] as String),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(44, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: primaryBlue,
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  child: const Text('Reply'),
                 ),
               ],
             ),
@@ -705,8 +772,9 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
                   child: TextField(
                     controller: _commentController,
                     enabled: !_isCommenting,
+                    focusNode: _commentFocusNode,
                     decoration: const InputDecoration(
-                      hintText: 'Tulis komentar...',
+                      hintText: 'Write a comment...',
                       hintStyle: TextStyle(color: textGrey, fontSize: 13),
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.symmetric(vertical: 12),

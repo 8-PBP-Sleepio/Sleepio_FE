@@ -115,7 +115,6 @@ class _HomeTabContentState extends State<_HomeTabContent> {
   Timer? _debounce;
   late Future<List<HotelModel>> _hotelsFuture;
 
-  // --- STATE LOKASI BARU ---
   String _displayCity = "Jakarta";
   String _displayCountry = "Indonesia";
   double? _currentLat;
@@ -175,15 +174,13 @@ class _HomeTabContentState extends State<_HomeTabContent> {
 
           return _applyHotelFilters(pricedHotels);
         } else {
-          throw Exception(
-            jsonResponse['message'] ?? 'Format data tidak sesuai',
-          );
+          throw Exception(jsonResponse['message'] ?? 'Invalid data format');
         }
       } else {
-        throw Exception('Gagal memuat data. Status: ${response.statusCode}');
+        throw Exception('Failed to load data. Status: ${response.statusCode}');
       }
     } catch (e) {
-      throw Exception('Kesalahan koneksi atau server: $e');
+      throw Exception('Connection or server error: $e');
     }
   }
 
@@ -633,7 +630,7 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: Text(
-                            'Gagal memuat hotel:\n${snapshot.error}',
+                            'Failed to load hotels:\n${snapshot.error}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.red),
                           ),
@@ -646,7 +643,7 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                       return const Center(
                         child: Padding(
                           padding: EdgeInsets.all(32.0),
-                          child: Text("Tidak ada hotel yang ditemukan."),
+                          child: Text("No hotels found."),
                         ),
                       );
                     }
