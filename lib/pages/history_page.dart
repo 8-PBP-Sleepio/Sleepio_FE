@@ -467,7 +467,8 @@ class _BookingHistoryItem {
   final DateTime? createdAt;
   final _ReviewSummary? review;
 
-  bool get shouldShowInHistory => hasSelectedPayment || wasPaid || isCancelled;
+  bool get shouldShowInHistory =>
+      hasSelectedPayment || wasPaid || isCancelled || canCancel;
 
   bool get hasBookingDocument =>
       bookingCode.trim().isNotEmpty && wasPaid && !isCancelled;
@@ -584,7 +585,11 @@ class _BookingHistoryItem {
         paymentStatus: paymentStatus,
         checkOut: checkOut,
       ),
-      canCancel: BookingStatusUtils.canCancel(status, checkIn: checkIn),
+      canCancel: BookingStatusUtils.canCancelBooking(
+        bookingStatus: bookingStatus,
+        paymentStatus: paymentStatus,
+        checkIn: checkIn,
+      ),
       wasPaid: wasPaid,
       isCancelled: isCancelled,
       hasSelectedPayment: hasSelectedPayment,

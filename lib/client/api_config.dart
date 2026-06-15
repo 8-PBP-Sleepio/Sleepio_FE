@@ -1,9 +1,9 @@
 class ApiConfig {
   const ApiConfig._();
 
-  static const String _defaultScheme = 'http';
-  static const String _defaultHost = '192.168.1.96';
-  static const String _defaultPort = '8000';
+  static const String _defaultScheme = 'https';
+  static const String _defaultHost = 'zombie-imprint-safeness.ngrok-free.dev';
+  static const String _defaultPort = '';
   static const String _defaultPath = 'api';
 
   static const String _definedBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -53,16 +53,50 @@ class ApiConfig {
     if (cleanValue.isEmpty) return '';
 
     final parsed = Uri.tryParse(cleanValue);
-    if (parsed != null && parsed.hasScheme) return cleanValue;
+    if (parsed != null && parsed.hasScheme) {
+      return _normalizeRemoteAssetUrl(cleanValue);
+    }
 
     final baseUri = Uri.parse(baseUrl);
     final rootUri = baseUri.replace(path: '/', query: '', fragment: '');
-    return rootUri
+    final resolvedUrl = rootUri
         .resolve(cleanValue.replaceFirst(RegExp(r'^/+'), ''))
         .toString();
+    return _normalizeRemoteAssetUrl(resolvedUrl);
   }
 
   static String _normalizeBaseUrl(String value) {
     return value.trim().replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  static String _normalizeRemoteAssetUrl(String value) {
+    final parsed = Uri.tryParse(value);
+    if (parsed == null || parsed.host != 'via.placeholder.com') {
+      return value;
+    }
+
+    final segments = parsed.pathSegments;
+    if (segments.isEmpty) return value;
+
+    final sizeWithFormat = segments.first;
+    final sizeMatch = RegExp(
+      r'^(\d+x\d+)(?:\.([a-zA-Z0-9]+))?$',
+    ).firstMatch(sizeWithFormat);
+    if (sizeMatch == null) return value;
+
+    final size = sizeMatch.group(1)!;
+    final format = sizeMatch.group(2) ?? 'png';
+    final background = segments.length > 1 && segments[1].isNotEmpty
+        ? segments[1]
+        : 'd9d9d9';
+
+    return Uri(
+      scheme: 'https',
+      host: 'placehold.co',
+      pathSegments: [size, background, 'ffffff', format],
+      queryParameters: parsed.queryParameters.isEmpty
+          ? null
+          : parsed.queryParameters,
+    ).toString();
   }
 }
