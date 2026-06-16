@@ -52,6 +52,23 @@ class BookingClient {
     }
   }
 
+  static Future<Response> removeAddon({
+    required int bookingId,
+    required int addonId,
+  }) async {
+    try {
+      final response = await patch(
+        ApiConfig.uri('bookings/$bookingId'),
+        headers: AuthService.authHeaders,
+        body: json.encode({"remove_addon_id": addonId}),
+      );
+
+      return response;
+    } catch (e) {
+      return Future.error(e.toString());
+    }
+  }
+
   static String _formatDate(DateTime date) {
     return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
   }

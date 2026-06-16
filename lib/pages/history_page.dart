@@ -33,6 +33,7 @@ class _HistoryPageState extends State<HistoryPage> {
   late Future<List<_BookingHistoryItem>> _historyFuture;
   final Set<int> _cancellingBookingIds = <int>{};
   final Set<int> _deletingReviewIds = <int>{};
+  final Set<String> _removingAddonKeys = <String>{};
 
   @override
   void initState() {
@@ -96,17 +97,17 @@ class _HistoryPageState extends State<HistoryPage> {
         await _refreshHistory();
         if (!mounted) return;
 
-        _showMessage(
+        _showSuccessMessage(
           item.wasPaid
               ? 'Booking canceled. Your payment will be refunded.'
               : 'Booking canceled.',
         );
       } else {
-        _showMessage(_messageFromResponse(response));
+        _showErrorMessage(_messageFromResponse(response));
       }
     } catch (e) {
       if (!mounted) return;
-      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
         setState(() {
@@ -168,10 +169,10 @@ class _HistoryPageState extends State<HistoryPage> {
       await _refreshHistory();
       if (!mounted) return;
 
-      _showMessage('Review deleted successfully.');
+      _showSuccessMessage('Review deleted successfully.');
     } catch (e) {
       if (!mounted) return;
-      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
         setState(() {
@@ -181,11 +182,123 @@ class _HistoryPageState extends State<HistoryPage> {
     }
   }
 
-  void _showMessage(String message) {
+  Future<void> _confirmRemoveAddon(
+    _BookingHistoryItem item,
+    AddonModel addon,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Remove Add-on?'),
+          content: Text(
+            '${addon.title} will be removed from this booking. The add-on fee will be refunded.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Remove'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await _removeBookingAddon(item, addon);
+    }
+  }
+
+  Future<void> _removeBookingAddon(
+    _BookingHistoryItem item,
+    AddonModel addon,
+  ) async {
+    final key = _addonLoadingKey(item.id, addon.id);
+    if (_removingAddonKeys.contains(key)) return;
+
+    setState(() {
+      _removingAddonKeys.add(key);
+    });
+
+    try {
+      final response = await BookingClient.removeAddon(
+        bookingId: item.id,
+        addonId: addon.id,
+      );
+      if (!mounted) return;
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        await _refreshHistory();
+        if (!mounted) return;
+
+        _showSuccessMessage(
+          'Add-on berhasil dihapus. Biaya add-on akan dikembalikan.',
+        );
+      } else {
+        _showErrorMessage(_messageFromResponse(response));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _removingAddonKeys.remove(key);
+        });
+      }
+    }
+  }
+
+  String _addonLoadingKey(int bookingId, int addonId) {
+    return '$bookingId:$addonId';
+  }
+
+  void _showSuccessMessage(String message) {
+    _showStatusMessage(
+      message,
+      backgroundColor: const Color(0xFFDDF8E9),
+      foregroundColor: const Color(0xFF179B56),
+      icon: Icons.check_circle,
+    );
+  }
+
+  void _showErrorMessage(String message) {
+    _showStatusMessage(
+      message,
+      backgroundColor: const Color(0xFFFFDCDC),
+      foregroundColor: const Color(0xFFFF3B3B),
+      icon: Icons.error,
+    );
+  }
+
+  void _showStatusMessage(
+    String message, {
+    required Color backgroundColor,
+    required Color foregroundColor,
+    required IconData icon,
+  }) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          behavior: SnackBarBehavior.floating,
+          content: _StatusMessageBox(
+            message: message,
+            backgroundColor: backgroundColor,
+            foregroundColor: foregroundColor,
+            icon: icon,
+          ),
+        ),
       );
   }
 
@@ -405,8 +518,17 @@ class _HistoryPageState extends State<HistoryPage> {
                               isDeletingReview: _deletingReviewIds.contains(
                                 visibleBookings[index].review?.id,
                               ),
+                              removingAddonIds: _removingAddonKeys
+                                  .where(
+                                    (key) => key.startsWith(
+                                      '${visibleBookings[index].id}:',
+                                    ),
+                                  )
+                                  .map((key) => _parseInt(key.split(':').last))
+                                  .toSet(),
                               onCancel: _confirmCancelBooking,
                               onDeleteReview: _confirmDeleteReview,
+                              onRemoveAddon: _confirmRemoveAddon,
                             );
                           },
                         ),
@@ -472,6 +594,17 @@ class _BookingHistoryItem {
 
   bool get hasBookingDocument =>
       bookingCode.trim().isNotEmpty && wasPaid && !isCancelled;
+
+  bool get canEditAddons {
+    if (!wasPaid || isCancelled || selectedAddons.isEmpty || checkIn == null) {
+      return false;
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final checkInDate = DateTime(checkIn!.year, checkIn!.month, checkIn!.day);
+    return checkInDate.isAfter(today);
+  }
 
   DateTime get receiptCheckIn => checkIn ?? createdAt ?? DateTime.now();
 
@@ -706,6 +839,48 @@ class _HistoryMessage extends StatelessWidget {
   }
 }
 
+class _StatusMessageBox extends StatelessWidget {
+  const _StatusMessageBox({
+    required this.message,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.icon,
+  });
+
+  final String message;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: foregroundColor, size: 15),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: foregroundColor,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HistoryCard extends StatelessWidget {
   const _HistoryCard({
     required this.item,
@@ -714,8 +889,10 @@ class _HistoryCard extends StatelessWidget {
     required this.onReviewChanged,
     required this.isCancelling,
     required this.isDeletingReview,
+    required this.removingAddonIds,
     required this.onCancel,
     required this.onDeleteReview,
+    required this.onRemoveAddon,
   });
 
   final _BookingHistoryItem item;
@@ -724,8 +901,11 @@ class _HistoryCard extends StatelessWidget {
   final Future<void> Function() onReviewChanged;
   final bool isCancelling;
   final bool isDeletingReview;
+  final Set<int> removingAddonIds;
   final Future<void> Function(_BookingHistoryItem item) onCancel;
   final Future<void> Function(_BookingHistoryItem item) onDeleteReview;
+  final Future<void> Function(_BookingHistoryItem item, AddonModel addon)
+  onRemoveAddon;
 
   void _openQr(BuildContext context) {
     Navigator.push(
@@ -776,6 +956,90 @@ class _HistoryCard extends StatelessWidget {
     );
 
     if (updated == true) await onReviewChanged();
+  }
+
+  void _openEditAddons(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Edit Add-ons',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Remove add-ons before check-in. Paid add-on fees will be refunded.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                ...item.selectedAddons.map((addon) {
+                  final isRemoving = removingAddonIds.contains(addon.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                addon.title,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_formatCurrency(addon.price)} x${addon.qty}',
+                                style: const TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: isRemoving
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  onRemoveAddon(item, addon);
+                                },
+                          icon: isRemoving
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.delete_outline, size: 16),
+                          label: Text(isRemoving ? 'Removing...' : 'Remove'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -858,13 +1122,30 @@ class _HistoryCard extends StatelessWidget {
               ],
             ),
           ],
-          if (item.canCancel) ...[
+          if (item.canEditAddons || item.canCancel) ...[
             const SizedBox(height: 8),
-            _BookingActionButton(
-              icon: Icons.cancel_outlined,
-              label: isCancelling ? 'Cancelling...' : 'Cancel Booking',
-              foregroundColor: Colors.red,
-              onPressed: isCancelling ? null : () => onCancel(item),
+            Row(
+              children: [
+                if (item.canEditAddons)
+                  Expanded(
+                    child: _BookingActionButton(
+                      icon: Icons.edit_outlined,
+                      label: 'Edit Add-ons',
+                      onPressed: () => _openEditAddons(context),
+                    ),
+                  ),
+                if (item.canEditAddons && item.canCancel)
+                  const SizedBox(width: 8),
+                if (item.canCancel)
+                  Expanded(
+                    child: _BookingActionButton(
+                      icon: Icons.cancel_outlined,
+                      label: isCancelling ? 'Cancelling...' : 'Cancel Booking',
+                      foregroundColor: Colors.red,
+                      onPressed: isCancelling ? null : () => onCancel(item),
+                    ),
+                  ),
+              ],
             ),
           ],
           if (item.review != null && item.review!.hasContent) ...[
@@ -1190,6 +1471,21 @@ int _moneyValue(dynamic value, {int fallback = 0}) {
 
   final parsed = _parseMoneyString(value.toString());
   return parsed ?? fallback;
+}
+
+String _formatCurrency(int value) {
+  final raw = value.abs().toString();
+  final buffer = StringBuffer();
+
+  for (var i = 0; i < raw.length; i++) {
+    final remaining = raw.length - i;
+    buffer.write(raw[i]);
+    if (remaining > 1 && remaining % 3 == 1) {
+      buffer.write('.');
+    }
+  }
+
+  return '${value < 0 ? '-' : ''}Rp ${buffer.toString()}';
 }
 
 int? _parseMoneyString(String value) {
