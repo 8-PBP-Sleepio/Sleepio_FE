@@ -41,9 +41,10 @@ class BookingClient {
 
   static Future<Response> cancel({required int bookingId}) async {
     try {
-      final response = await delete(
+      final response = await patch(
         ApiConfig.uri('bookings/$bookingId'),
         headers: AuthService.authHeaders,
+        body: json.encode({"status": "cancelled"}),
       );
 
       return response;
@@ -57,10 +58,9 @@ class BookingClient {
     required int addonId,
   }) async {
     try {
-      final response = await patch(
-        ApiConfig.uri('bookings/$bookingId'),
+      final response = await delete(
+        ApiConfig.uri('bookings/$bookingId/addons/$addonId'),
         headers: AuthService.authHeaders,
-        body: json.encode({"remove_addon_id": addonId}),
       );
 
       return response;
