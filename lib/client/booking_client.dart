@@ -1,75 +1,81 @@
-import 'dart:convert'; // Mengubah data Dart menjadi JSON.
+import 'dart:convert';
 
-import 'package:http/http.dart'; // Memakai fungsi HTTP seperti post, patch, dan delete.
+import 'package:http/http.dart';
 
-import '../models/addon_model.dart'; // Model add-on yang dipilih user.
-import '../services/auth_service.dart'; // Service untuk mengambil header autentikasi.
-import 'api_config.dart'; // Konfigurasi URL API.
+import '../models/addon_model.dart';
+import '../services/auth_service.dart';
+import 'api_config.dart';
 
-class BookingClient { // Client khusus request API booking.
-  static Future<Response> create({ // Membuat booking baru.
-    required int roomId, // ID kamar yang akan dipesan.
-    required DateTime checkIn, // Tanggal check-in.
-    required DateTime checkOut, // Tanggal check-out.
-    required int guestTotal, // Jumlah tamu.
-    required List<AddonModel> selectedAddons, // Daftar add-on yang dipilih.
-  }) async { // Menjalankan request secara asynchronous.
-    try { // Menangani kemungkinan error request.
-      final addonsList = selectedAddons.map((addon) { // Ubah add-on menjadi format API.
-        return {"id": addon.id, "qty": addon.qty}; // Kirim ID add-on dan jumlahnya.
-      }).toList(); // Jadikan hasil map sebagai List.
+// Client khusus semua request API yang mengubah data booking.
+class BookingClient {
+  // Membuat booking baru dari kamar, tanggal menginap, jumlah tamu, dan add-on.
+  // Backend membutuhkan tanggal dalam format yyyy-MM-dd dan add-on sebagai pasangan id + qty.
+  static Future<Response> create({
+    required int roomId,
+    required DateTime checkIn,
+    required DateTime checkOut,
+    required int guestTotal,
+    required List<AddonModel> selectedAddons,
+  }) async {
+    try {
+      final addonsList = selectedAddons.map((addon) {
+        return {"id": addon.id, "qty": addon.qty};
+      }).toList();
 
-      final bookingData = { // Body data untuk membuat booking.
-        "room_id": roomId, // Isi ID kamar.
-        "check_in": _formatDate(checkIn), // Isi tanggal check-in format API.
-        "check_out": _formatDate(checkOut), // Isi tanggal check-out format API.
-        "guest_total": guestTotal, // Isi jumlah tamu.
-        "addons": addonsList, // Isi daftar add-on.
+      final bookingData = {
+        "room_id": roomId,
+        "check_in": _formatDate(checkIn),
+        "check_out": _formatDate(checkOut),
+        "guest_total": guestTotal,
+        "addons": addonsList,
       };
 
-      final response = await post( // Kirim request POST ke API.
-        ApiConfig.uri('bookings'), // Endpoint membuat booking.
-        headers: AuthService.authHeaders, // Header dengan token user.
-        body: json.encode(bookingData), // Body JSON untuk API.
+      final response = await post(
+        ApiConfig.uri('bookings'),
+        headers: AuthService.authHeaders,
+        body: json.encode(bookingData),
       );
 
-      return response; // Kembalikan response dari API.
-    } catch (e) { // Tangkap error yang terjadi.
-      return Future.error(e.toString()); // Kembalikan error sebagai Future.
+      return response;
+    } catch (e) {
+      return Future.error(e.toString());
     }
   }
 
-  static Future<Response> cancel({required int bookingId}) async { // Membatalkan booking.
-    try { // Menangani kemungkinan error request.
-      final response = await patch( // Kirim request PATCH ke API.
-        ApiConfig.uri('bookings/$bookingId'), // Endpoint booking berdasarkan ID.
-        headers: AuthService.authHeaders, // Header autentikasi user.
-        body: json.encode({"status": "cancelled"}), // Ubah status menjadi cancelled.
+  // Mengubah status booking menjadi cancelled untuk proses pembatalan.
+  static Future<Response> cancel({required int bookingId}) async {
+    try {
+      final response = await patch(
+        ApiConfig.uri('bookings/$bookingId'),
+        headers: AuthService.authHeaders,
+        body: json.encode({"status": "cancelled"}),
       );
 
-      return response; // Kembalikan response dari API.
-    } catch (e) { // Tangkap error yang terjadi.
-      return Future.error(e.toString()); // Kembalikan error sebagai Future.
+      return response;
+    } catch (e) {
+      return Future.error(e.toString());
     }
   }
 
-  static Future<Response> removeAddon({ // Menghapus add-on dari booking.
-    required int bookingId, // ID booking yang akan diubah.
-    required int addonId, // ID add-on yang akan dihapus.
-  }) async { // Menjalankan request secara asynchronous.
-    try { // Menangani kemungkinan error request.
-      final response = await delete( // Kirim request DELETE ke API.
-        ApiConfig.uri('bookings/$bookingId/addons/$addonId'), // Endpoint hapus add-on booking.
-        headers: AuthService.authHeaders, // Header autentikasi user.
+  // Menghapus satu add-on dari booking yang sudah dibuat.
+  static Future<Response> removeAddon({
+    required int bookingId,
+    required int addonId,
+  }) async {
+    try {
+      final response = await delete(
+        ApiConfig.uri('bookings/$bookingId/addons/$addonId'),
+        headers: AuthService.authHeaders,
       );
 
-      return response; // Kembalikan response dari API.
-    } catch (e) { // Tangkap error yang terjadi.
-      return Future.error(e.toString()); // Kembalikan error sebagai Future.
+      return response;
+    } catch (e) {
+      return Future.error(e.toString());
     }
   }
 
-  static String _formatDate(DateTime date) { // Format tanggal agar sesuai API.
-    return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}"; // Hasil format yyyy-MM-dd.
+  // Menyamakan format tanggal Flutter dengan format tanggal yang diterima API booking.
+  static String _formatDate(DateTime date) {
+    return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
   }
 }

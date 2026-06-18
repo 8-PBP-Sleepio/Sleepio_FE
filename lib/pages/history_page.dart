@@ -561,6 +561,7 @@ class _BookingHistoryItem {
     required this.totalPrice,
     required this.selectedAddons,
     required this.paymentMethod,
+    this.pdfReceipt,
     this.checkIn,
     this.checkOut,
     this.createdAt,
@@ -584,6 +585,7 @@ class _BookingHistoryItem {
   final int totalPrice;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
+  final String? pdfReceipt;
   final DateTime? checkIn;
   final DateTime? checkOut;
   final DateTime? createdAt;
@@ -735,6 +737,7 @@ class _BookingHistoryItem {
           : roomPrice + addonPrice + adminFee,
       selectedAddons: selectedAddons,
       paymentMethod: paymentMethod.isEmpty ? 'Paid' : paymentMethod,
+      pdfReceipt: _firstText([booking['pdf_receipt'], booking['receipt']]),
       checkIn: checkIn,
       checkOut: checkOut,
       createdAt: _parseDate(booking['created_at']),
@@ -925,6 +928,7 @@ class _HistoryCard extends StatelessWidget {
           checkOut: item.receiptCheckOut,
           selectedAddons: item.selectedAddons,
           paymentMethod: item.paymentMethod,
+          pdfReceipt: item.pdfReceipt,
         ),
       ),
     );

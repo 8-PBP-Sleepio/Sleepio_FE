@@ -18,7 +18,7 @@ class BookingSummary extends StatefulWidget {
 
   const BookingSummary({
     // Constructor untuk menerima semua data ringkasan.
-    super.key, // Key widget.
+    super.key, // Key opsional untuk identitas widget di tree Flutter.
     required this.roomName, // Data nama kamar wajib.
     required this.nights, // Data jumlah malam wajib.
     required this.roomPrice, // Data harga kamar wajib.
@@ -30,7 +30,7 @@ class BookingSummary extends StatefulWidget {
   });
 
   @override
-  State<BookingSummary> createState() => _BookingSummaryState(); // Membuat state.
+  State<BookingSummary> createState() => _BookingSummaryState(); // State dibutuhkan untuk memuat nomor telepon terbaru.
 }
 
 class _BookingSummaryState extends State<BookingSummary> {

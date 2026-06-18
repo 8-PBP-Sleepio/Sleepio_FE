@@ -1,79 +1,81 @@
-import 'package:flutter/material.dart'; // Mengimpor dependency yang dibutuhkan.
-import 'package:pdf/pdf.dart'; // Mengimpor dependency yang dibutuhkan.
-import 'package:printing/printing.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
 
-import '../../services/receipt_pdf_service.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../theme/app_colors.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../services/receipt_pdf_service.dart';
+import '../../theme/app_colors.dart';
 
-class ReceiptPdfPreviewPage extends StatelessWidget { // Mendeklarasikan class.
-  const ReceiptPdfPreviewPage({super.key, required this.receiptData}); // Mendeklarasikan nilai atau constructor konstan.
+class ReceiptPdfPreviewPage extends StatelessWidget {
+  const ReceiptPdfPreviewPage({super.key, required this.receiptData});
 
-  final ReceiptPdfData receiptData; // Menyimpan nilai final.
+  final ReceiptPdfData receiptData; // Data booking yang akan dirender menjadi PDF receipt.
 
-  Future<void> _printReceipt( // Menjalankan proses asynchronous.
-    BuildContext context, // Penjelasan baris kode.
-    LayoutCallback build, // Penjelasan baris kode.
-    PdfPageFormat pageFormat, // Penjelasan baris kode.
-  ) async { // Penjelasan baris kode.
-    await Printing.layoutPdf( // Penjelasan baris kode.
+  // Mencetak receipt dengan ukuran print, berbeda dari ukuran preview di layar.
+  Future<void> _printReceipt(
+    BuildContext context,
+    LayoutCallback build,
+    PdfPageFormat pageFormat,
+  ) async {
+    await Printing.layoutPdf(
       onLayout: (format) =>
-          ReceiptPdfService.buildReceiptPdfForPrint(format, receiptData), // Penjelasan baris kode.
-      name: ReceiptPdfService.fileNameFor(receiptData), // Penjelasan baris kode.
-      format: ReceiptPdfService.printPageFormat, // Penjelasan baris kode.
-      dynamicLayout: false, // Penjelasan baris kode.
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
+          ReceiptPdfService.buildReceiptPdfForPrint(format, receiptData),
+      name: ReceiptPdfService.fileNameFor(receiptData),
+      format: ReceiptPdfService.printPageFormat,
+      dynamicLayout: false,
+    );
+  }
 
-  @override // Menimpa method bawaan Flutter.
-  Widget build(BuildContext context) { // Membuat widget tampilan.
-    return Scaffold( // Mengembalikan nilai dari fungsi.
-      backgroundColor: const Color(0xFFF3F5F9), // Penjelasan baris kode.
-      appBar: AppBar( // Penjelasan baris kode.
-        title: const Text( // Menampilkan teks pada UI.
-          'PDF Receipt Preview', // Penjelasan baris kode.
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold), // Penjelasan baris kode.
-        ), // Penjelasan baris kode.
-        centerTitle: true, // Penjelasan baris kode.
-        backgroundColor: Colors.white, // Penjelasan baris kode.
-        foregroundColor: Colors.black, // Penjelasan baris kode.
-        elevation: 0, // Penjelasan baris kode.
-      ), // Penjelasan baris kode.
-      body: PdfPreview( // Penjelasan baris kode.
-        build: (_) => ReceiptPdfService.buildReceiptPdf(receiptData), // Penjelasan baris kode.
-        initialPageFormat: ReceiptPdfService.previewPageFormat, // Penjelasan baris kode.
-        pageFormats: const {'Receipt': ReceiptPdfService.previewPageFormat}, // Penjelasan baris kode.
-        pdfFileName: ReceiptPdfService.fileNameFor(receiptData), // Penjelasan baris kode.
-        allowPrinting: false, // Penjelasan baris kode.
-        allowSharing: false, // Penjelasan baris kode.
-        actions: [ // Penjelasan baris kode.
-          PdfPreviewAction( // Penjelasan baris kode.
-            icon: const Icon(Icons.print), // Menampilkan ikon pada UI.
-            onPressed: _printReceipt, // Penjelasan baris kode.
-          ), // Penjelasan baris kode.
-          PdfShareAction(filename: ReceiptPdfService.fileNameFor(receiptData)), // Penjelasan baris kode.
-        ], // Menutup blok kode.
-        canChangePageFormat: false, // Penjelasan baris kode.
-        canChangeOrientation: false, // Penjelasan baris kode.
-        canDebug: false, // Penjelasan baris kode.
-        dynamicLayout: false, // Penjelasan baris kode.
-        scrollViewDecoration: const BoxDecoration(color: Color(0xFFF3F5F9)), // Penjelasan baris kode.
-        loadingWidget: const Center( // Penjelasan baris kode.
-          child: CircularProgressIndicator(color: AppColors.primary), // Penjelasan baris kode.
-        ), // Penjelasan baris kode.
-        onError: (context, error) { // Penjelasan baris kode.
-          return Center( // Mengembalikan nilai dari fungsi.
-            child: Padding( // Penjelasan baris kode.
-              padding: const EdgeInsets.all(24), // Penjelasan baris kode.
-              child: Text( // Menampilkan teks pada UI.
-                'Failed to create receipt: $error', // Penjelasan baris kode.
-                textAlign: TextAlign.center, // Penjelasan baris kode.
-                style: const TextStyle(color: Colors.red), // Penjelasan baris kode.
-              ), // Penjelasan baris kode.
-            ), // Penjelasan baris kode.
-          ); // Menutup blok kode.
-        }, // Menutup blok kode.
-      ), // Penjelasan baris kode.
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
-} // Menutup blok kode.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F5F9),
+      appBar: AppBar(
+        title: const Text(
+          'PDF Receipt Preview',
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black,
+        elevation: 0,
+      ),
+      body: PdfPreview(
+        // Preview memakai format receipt kecil agar tampil seperti struk di layar.
+        build: (_) => ReceiptPdfService.buildReceiptPdf(receiptData),
+        initialPageFormat: ReceiptPdfService.previewPageFormat,
+        pageFormats: const {'Receipt': ReceiptPdfService.previewPageFormat},
+        pdfFileName: ReceiptPdfService.fileNameFor(receiptData),
+        allowPrinting: false,
+        allowSharing: false,
+        actions: [
+          PdfPreviewAction(
+            icon: const Icon(Icons.print),
+            onPressed: _printReceipt,
+          ),
+          PdfShareAction(filename: ReceiptPdfService.fileNameFor(receiptData)),
+        ],
+        canChangePageFormat: false,
+        canChangeOrientation: false,
+        canDebug: false,
+        dynamicLayout: false,
+        scrollViewDecoration: const BoxDecoration(color: Color(0xFFF3F5F9)),
+        loadingWidget: const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        onError: (context, error) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Failed to create receipt: $error',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 

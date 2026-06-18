@@ -1,132 +1,123 @@
 // Halaman ini menangani alur utama pemilihan tanggal, tamu, tipe kamar, add-on, lalu membuat booking.
-import 'dart:convert'; // Mengimpor dependency yang dibutuhkan.
-import 'package:flutter/material.dart'; // Mengimpor dependency yang dibutuhkan.
-import 'package:intl/intl.dart'; // Mengimpor dependency yang dibutuhkan.
-import 'package:table_calendar/table_calendar.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:table_calendar/table_calendar.dart';
 
-import '../../models/addon_model.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../models/hotel_model.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../models/room_type_model.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../theme/app_colors.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../widgets/addon_card.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../widgets/inline_error_box.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../widgets/room_type_card.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../client/addon_client.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../client/booking_client.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../client/hotel_client.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../client/room_type_client.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../models/addon_model.dart';
+import '../../models/hotel_model.dart';
+import '../../models/room_type_model.dart';
+import '../../theme/app_colors.dart';
+import '../../widgets/addon_card.dart';
+import '../../widgets/inline_error_box.dart';
+import '../../widgets/room_type_card.dart';
+import '../../client/addon_client.dart';
+import '../../client/booking_client.dart';
+import '../../client/hotel_client.dart';
+import '../../client/room_type_client.dart';
 
-import 'checkout_page.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'checkout_page.dart';
 
 class BookingPage extends StatefulWidget {
-  // Mendeklarasikan class.
   const BookingPage({
-    // Mendeklarasikan nilai atau constructor konstan.
     super.key,
     required this.hotelId,
     this.initialRoomTypeId,
     this.initialGuestTotal,
   });
 
-  final int hotelId; // Menyimpan nilai final.
-  final int? initialRoomTypeId; // Menyimpan nilai final.
-  final int? initialGuestTotal; // Menyimpan nilai final.
+  final int hotelId; // Hotel yang sedang dipesan dan menjadi sumber room type.
+  final int? initialRoomTypeId; // Tipe kamar awal saat user datang dari RoomDetailPage.
+  final int? initialGuestTotal; // Jumlah tamu awal berdasarkan kapasitas kamar dari RoomDetailPage.
 
-  @override // Menimpa method bawaan Flutter.
-  State<BookingPage> createState() => _BookingPageState(); // Mengolah data booking.
-} // Menutup blok kode.
+  @override
+  State<BookingPage> createState() => _BookingPageState();
+}
 
 class _BookingPageState extends State<BookingPage> {
-  // Mendeklarasikan class.
-  bool showMonthPicker = false;
+  bool showMonthPicker = false; // Menentukan dialog tanggal sedang menampilkan kalender harian atau picker bulan.
 
-  DateTime focusedDay = DateTime.now();
+  DateTime focusedDay = DateTime.now(); // Bulan/tahun yang sedang aktif di kalender.
   static const Color primaryBlue =
-      AppColors.primary; // Mendeklarasikan member static.
+      AppColors.primary;
   static const Color secondaryBlue =
-      AppColors.secondary; // Mendeklarasikan member static.
+      AppColors.secondary;
   static const Color orange = Color(
     0xffD96B2C,
-  ); // Mendeklarasikan member static.
+  );
 
-  int guestTotal = 2;
+  int guestTotal = 2; // Jumlah tamu yang dipakai untuk memfilter kapasitas room type.
 
-  DateTime? checkIn;
-  DateTime? checkOut;
+  DateTime? checkIn; // Tanggal mulai menginap yang dipilih user.
+  DateTime? checkOut; // Tanggal selesai menginap yang dipilih user.
 
-  List<RoomTypeModel> roomTypes = [];
-  int selectedRoomType = 0;
-  List<AddonModel> addons = [];
-  HotelModel? currentHotel;
-  bool isLoading = true;
-  bool isBooking = false; // Mengolah data booking.
-  String? bookingError; // Mengolah data booking.
+  List<RoomTypeModel> roomTypes = []; // Room type hotel yang cocok dengan jumlah tamu.
+  int selectedRoomType = 0; // Index room type yang sedang dipilih di list.
+  List<AddonModel> addons = []; // Add-on yang bisa ditambahkan ke booking.
+  HotelModel? currentHotel; // Detail hotel untuk header halaman booking.
+  bool isLoading = true; // Status loading data hotel, room type, dan add-on.
+  bool isBooking = false; // Status submit booking agar tombol tidak diklik berulang.
+  String? bookingError; // Pesan validasi atau error API yang ditampilkan ke user.
 
   final currency = NumberFormat.currency(
-    // Menyimpan nilai final.
     locale: 'id_ID',
     symbol: 'Rp ',
     decimalDigits: 0,
-  ); // Menutup blok kode.
+  );
 
-  @override // Menimpa method bawaan Flutter.
+  @override
   void initState() {
-    // Menjalankan aksi tanpa nilai balik.
     super.initState();
     final initialGuestTotal =
-        widget.initialGuestTotal; // Menyimpan nilai final.
+        widget.initialGuestTotal;
     if (initialGuestTotal != null) {
-      // Mengecek kondisi tertentu.
+      // Kapasitas dari RoomDetailPage dibatasi ke rentang pilihan guest yang tersedia di dropdown.
       guestTotal = initialGuestTotal < 1
           ? 1
           : initialGuestTotal > 6
           ? 6
           : initialGuestTotal;
-    } // Menutup blok kode.
+    }
     loadData();
-  } // Menutup blok kode.
+  }
 
   Future<void> loadData() async {
-    // Menjalankan proses asynchronous.
+    // Mengambil data utama halaman booking secara paralel supaya halaman cepat siap dipakai.
     setState(() {
-      // Memperbarui state tampilan.
       isLoading = true;
     });
 
     try {
-      // Memulai blok penanganan error.
       final results = await Future.wait([
-        // Menyimpan nilai final.
         RoomTypeClient.getRoomTypesByHotel(widget.hotelId),
         AddonClient.fetchAll(),
         HotelClient.getHotel(widget.hotelId),
       ]);
 
       final roomTypesData =
-          results[0] as List<RoomTypeModel>; // Menyimpan nilai final.
+          results[0] as List<RoomTypeModel>;
       final addonsData =
-          results[1] as List<AddonModel>; // Menyimpan nilai final.
-      final hotelData = results[2] as HotelModel?; // Menyimpan nilai final.
+          results[1] as List<AddonModel>;
+      final hotelData = results[2] as HotelModel?;
 
       final roomTypesForGuests = roomTypesData.where((rt) {
-        // Menyimpan nilai final.
-        return rt.capacity >= guestTotal; // Mengembalikan nilai dari fungsi.
+        // User hanya boleh memilih room type yang kapasitasnya cukup untuk jumlah tamu.
+        return rt.capacity >= guestTotal;
       }).toList();
 
       final preferredIndex = roomTypesForGuests.indexWhere((roomType) {
-        // Menyimpan nilai final.
+        // Jika datang dari RoomDetailPage, pilih room type yang sama selama masih tersedia.
         return roomType.id ==
-                widget.initialRoomTypeId && // Mengembalikan nilai dari fungsi.
+                widget.initialRoomTypeId &&
             roomType.availableRooms > 0 &&
             roomType.sampleRoomId != 0;
       });
       final firstAvailableIndex = roomTypesForGuests.indexWhere(
-        // Menyimpan nilai final.
+        // Fallback jika room type awal tidak tersedia: pilih room type tersedia pertama.
         (roomType) => roomType.availableRooms > 0 && roomType.sampleRoomId != 0,
-      ); // Menutup blok kode.
+      );
 
       setState(() {
-        // Memperbarui state tampilan.
         roomTypes = roomTypesForGuests;
         addons = addonsData;
         currentHotel = hotelData;
@@ -138,7 +129,7 @@ class _BookingPageState extends State<BookingPage> {
         isLoading = false;
         bookingError =
             roomTypesForGuests
-                .isEmpty // Mengolah data booking.
+                .isEmpty
             ? "No rooms available for $guestTotal guests. Please reduce number of guests."
             : firstAvailableIndex == -1
             ? "All room types are sold out for this hotel."
@@ -146,41 +137,41 @@ class _BookingPageState extends State<BookingPage> {
       });
     } catch (e) {
       setState(() {
-        // Memperbarui state tampilan.
         isLoading = false;
         bookingError =
-            "Failed to load booking data. Please try again."; // Mengolah data booking.
+            "Failed to load booking data. Please try again.";
       });
-    } // Menutup blok kode.
-  } // Menutup blok kode.
+    }
+  }
 
   int get nights {
+    // Jumlah malam hanya valid jika check-in dan check-out sudah lengkap.
     if (checkIn == null || checkOut == null) {
-      // Mengecek kondisi tertentu.
-      return 0; // Mengembalikan nilai dari fungsi.
-    } // Menutup blok kode.
+      return 0;
+    }
 
     final diff = checkOut!
         .difference(checkIn!)
-        .inDays; // Menyimpan nilai final.
-    return diff < 1 ? 0 : diff; // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+        .inDays;
+    return diff < 1 ? 0 : diff;
+  }
 
   int get addonTotal {
+    // Total add-on dihitung dari harga tiap add-on dikali quantity yang dipilih user.
     int total = 0;
     for (final addon in addons) {
-      // Melakukan perulangan data.
       total += addon.price * addon.qty;
-    } // Menutup blok kode.
-    return total; // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+    }
+    return total;
+  }
 
   int get totalPrice {
-    if (roomTypes.isEmpty) return 0; // Mengecek kondisi tertentu.
-    final roomTotal = // Menyimpan nilai final.
+    // Total sementara dipakai di bottom bar sebelum booking dikirim ke backend.
+    if (roomTypes.isEmpty) return 0;
+    final roomTotal =
         roomTypes[selectedRoomType].minPrice * (nights == 0 ? 1 : nights);
-    return roomTotal + addonTotal; // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+    return roomTotal + addonTotal;
+  }
 
   Future<void> pickDateRange() async {
     // Membuka dialog untuk memilih rentang tanggal booking.
@@ -215,7 +206,6 @@ class _BookingPageState extends State<BookingPage> {
                   children: [
                     // Daftar isi date picker.
                     const Text(
-                      // Mendeklarasikan nilai atau constructor konstan.
                       "Select Date",
                       style: TextStyle(
                         fontSize: 18,
@@ -224,7 +214,7 @@ class _BookingPageState extends State<BookingPage> {
                     ),
                     const SizedBox(
                       height: 14,
-                    ), // Mendeklarasikan nilai atau constructor konstan.
+                    ),
                     Expanded(
                       // Area utama kalender.
                       child: Theme(
@@ -265,7 +255,7 @@ class _BookingPageState extends State<BookingPage> {
                                               1, // Mundur satu tahun.
                                           focusedDay
                                               .month, // Pertahankan bulan aktif.
-                                        ); // Menutup blok kode.
+                                        );
                                       } else {
                                         // Jika sedang kalender harian, tombol kiri mundur satu bulan.
                                         focusedDay = DateTime(
@@ -274,13 +264,13 @@ class _BookingPageState extends State<BookingPage> {
                                               .year, // Pertahankan tahun aktif.
                                           focusedDay.month -
                                               1, // Mundur satu bulan.
-                                        ); // Menutup blok kode.
-                                      } // Menutup blok kode.
+                                        );
+                                      }
                                     });
-                                  }, // Menutup blok kode.
+                                  },
                                   icon: const Icon(
                                     Icons.chevron_left,
-                                  ), // Menampilkan ikon pada UI.
+                                  ),
                                 ),
                                 GestureDetector(
                                   // Area judul bulan/tahun yang bisa ditekan.
@@ -291,9 +281,8 @@ class _BookingPageState extends State<BookingPage> {
                                       showMonthPicker =
                                           !showMonthPicker; // Toggle antara kalender harian dan picker bulan.
                                     });
-                                  }, // Menutup blok kode.
+                                  },
                                   child: Text(
-                                    // Menampilkan teks pada UI.
                                     showMonthPicker // Jika sedang memilih bulan.
                                         ? "${focusedDay.year}" // Tampilkan tahun saja.
                                         : DateFormat(
@@ -325,7 +314,7 @@ class _BookingPageState extends State<BookingPage> {
                                               1, // Maju satu tahun.
                                           focusedDay
                                               .month, // Pertahankan bulan aktif.
-                                        ); // Menutup blok kode.
+                                        );
                                       } else {
                                         // Jika sedang kalender harian, tombol kanan maju satu bulan.
                                         focusedDay = DateTime(
@@ -334,15 +323,15 @@ class _BookingPageState extends State<BookingPage> {
                                               .year, // Pertahankan tahun aktif.
                                           focusedDay.month +
                                               1, // Maju satu bulan.
-                                        ); // Menutup blok kode.
-                                      } // Menutup blok kode.
+                                        );
+                                      }
                                     });
-                                  }, // Menutup blok kode.
+                                  },
                                   icon: const Icon(
                                     Icons.chevron_right,
-                                  ), // Menampilkan ikon pada UI.
+                                  ),
                                 ),
-                              ], // Menutup blok kode.
+                              ],
                             ),
                             Expanded(
                               // Area untuk menampilkan picker bulan atau kalender harian.
@@ -354,7 +343,6 @@ class _BookingPageState extends State<BookingPage> {
                                           12, // Jumlah bulan dalam satu tahun.
                                       gridDelegate:
                                           const SliverGridDelegateWithFixedCrossAxisCount(
-                                            // Mendeklarasikan nilai atau constructor konstan.
                                             crossAxisCount:
                                                 3, // Grid bulan dibuat 3 kolom.
                                             mainAxisSpacing:
@@ -393,11 +381,11 @@ class _BookingPageState extends State<BookingPage> {
                                                     .year, // Tetap di tahun yang sedang aktif.
                                                 index +
                                                     1, // Index 0 berarti Januari, jadi ditambah 1.
-                                              ); // Menutup blok kode.
+                                              );
                                               showMonthPicker =
                                                   false; // Kembali ke kalender harian setelah bulan dipilih.
                                             });
-                                          }, // Menutup blok kode.
+                                          },
                                           child: Container(
                                             margin: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -421,7 +409,6 @@ class _BookingPageState extends State<BookingPage> {
                                             ),
                                             child: Center(
                                               child: Text(
-                                                // Menampilkan teks pada UI.
                                                 months[index], // Tampilkan nama bulan.
                                                 style: TextStyle(
                                                   color:
@@ -438,9 +425,9 @@ class _BookingPageState extends State<BookingPage> {
                                               ),
                                             ),
                                           ),
-                                        ); // Menutup blok kode.
-                                      }, // Menutup blok kode.
-                                    ) // Menutup blok kode.
+                                        );
+                                      },
+                                    )
                                   : TableCalendar(
                                       // Mode kalender harian untuk memilih check-in dan check-out.
                                       headerVisible:
@@ -456,15 +443,14 @@ class _BookingPageState extends State<BookingPage> {
                                         final today =
                                             DateTime.now(); // Ambil tanggal hari ini.
                                         final currentDate = DateTime(
-                                          // Menyimpan nilai final.
                                           today.year,
                                           today.month,
                                           today.day,
-                                        ); // Menutup blok kode.
+                                        );
                                         return !day.isBefore(
                                           currentDate,
                                         ); // Hanya tanggal hari ini dan masa depan yang aktif.
-                                      }, // Menutup blok kode.
+                                      },
                                       focusedDay:
                                           focusedDay.isBefore(
                                             DateTime(2020),
@@ -482,27 +468,25 @@ class _BookingPageState extends State<BookingPage> {
                                       selectedDayPredicate: (day) {
                                         // Tidak memakai selected day tunggal.
                                         return false; // Semua highlight dipakai dari rangeStart dan rangeEnd.
-                                      }, // Menutup blok kode.
+                                      },
                                       calendarBuilders: CalendarBuilders(
                                         // Custom tampilan tanggal di kalender.
                                         defaultBuilder: (context, day, focusedDay) {
                                           return Center(
-                                            // Mengembalikan nilai dari fungsi.
                                             child: SizedBox(
                                               width: 32,
                                               height: 32,
                                               child: Center(
                                                 child: Text(
                                                   '${day.day}',
-                                                ), // Menampilkan teks pada UI.
+                                                ),
                                               ),
                                             ),
-                                          ); // Menutup blok kode.
-                                        }, // Menutup blok kode.
+                                          );
+                                        },
                                         selectedBuilder:
                                             (context, day, focusedDay) {
                                               return Center(
-                                                // Mengembalikan nilai dari fungsi.
                                                 child: Container(
                                                   width: 32,
                                                   height: 32,
@@ -515,7 +499,6 @@ class _BookingPageState extends State<BookingPage> {
                                                         ),
                                                   ),
                                                   child: Text(
-                                                    // Menampilkan teks pada UI.
                                                     '${day.day}',
                                                     style: const TextStyle(
                                                       color: Colors.white,
@@ -524,11 +507,10 @@ class _BookingPageState extends State<BookingPage> {
                                                     ),
                                                   ),
                                                 ),
-                                              ); // Menutup blok kode.
-                                            }, // Menutup blok kode.
+                                              );
+                                            },
                                         todayBuilder: (context, day, focusedDay) {
                                           return Center(
-                                            // Mengembalikan nilai dari fungsi.
                                             child: Container(
                                               width: 32,
                                               height: 32,
@@ -539,7 +521,6 @@ class _BookingPageState extends State<BookingPage> {
                                                     BorderRadius.circular(5),
                                               ),
                                               child: Text(
-                                                // Menampilkan teks pada UI.
                                                 '${day.day}',
                                                 style: const TextStyle(
                                                   color: primaryBlue,
@@ -547,12 +528,11 @@ class _BookingPageState extends State<BookingPage> {
                                                 ),
                                               ),
                                             ),
-                                          ); // Menutup blok kode.
-                                        }, // Menutup blok kode.
+                                          );
+                                        },
                                         rangeStartBuilder:
                                             (context, day, focusedDay) {
                                               return Center(
-                                                // Mengembalikan nilai dari fungsi.
                                                 child: Container(
                                                   width: 32,
                                                   height: 32,
@@ -565,7 +545,6 @@ class _BookingPageState extends State<BookingPage> {
                                                         ),
                                                   ),
                                                   child: Text(
-                                                    // Menampilkan teks pada UI.
                                                     '${day.day}',
                                                     style: const TextStyle(
                                                       color: Colors.white,
@@ -574,12 +553,11 @@ class _BookingPageState extends State<BookingPage> {
                                                     ),
                                                   ),
                                                 ),
-                                              ); // Menutup blok kode.
-                                            }, // Menutup blok kode.
+                                              );
+                                            },
                                         rangeEndBuilder:
                                             (context, day, focusedDay) {
                                               return Center(
-                                                // Mengembalikan nilai dari fungsi.
                                                 child: Container(
                                                   width: 32,
                                                   height: 32,
@@ -592,7 +570,6 @@ class _BookingPageState extends State<BookingPage> {
                                                         ),
                                                   ),
                                                   child: Text(
-                                                    // Menampilkan teks pada UI.
                                                     '${day.day}',
                                                     style: const TextStyle(
                                                       color: Colors.white,
@@ -601,8 +578,8 @@ class _BookingPageState extends State<BookingPage> {
                                                     ),
                                                   ),
                                                 ),
-                                              ); // Menutup blok kode.
-                                            }, // Menutup blok kode.
+                                              );
+                                            },
                                       ),
                                       calendarStyle: CalendarStyle(
                                         disabledTextStyle: TextStyle(
@@ -639,45 +616,47 @@ class _BookingPageState extends State<BookingPage> {
                                       ),
 
                                       onDaySelected: (selectedDay, focusedDay) {
-                                        // Dipanggil saat user memilih tanggal.
+                                        // Saat user menekan tanggal, simpan dulu ke state sementara dialog.
+                                        // Tanggal baru benar-benar masuk ke halaman booking setelah tombol Apply ditekan.
                                         setModalState(() {
-                                          // Update tanggal sementara di dalam dialog.
                                           if (tempCheckIn ==
-                                                  null || // Jika belum ada check-in.
+                                                  null || // Kalau check-in belum dipilih, tanggal ini menjadi awal menginap.
                                               tempCheckOut != null) {
-                                            // Atau range sebelumnya sudah lengkap.
+                                            // Kalau check-in dan check-out sebelumnya sudah lengkap,
+                                            // pilihan baru dianggap memulai rentang booking baru dari awal.
                                             tempCheckIn =
-                                                selectedDay; // Jadikan tanggal yang dipilih sebagai check-in baru.
+                                                selectedDay; // Simpan tanggal yang dipilih sebagai check-in sementara.
                                             tempCheckOut =
-                                                null; // Kosongkan check-out agar user memilih akhir range lagi.
+                                                null; // Hapus check-out lama agar user memilih tanggal selesai menginap lagi.
                                           } else {
-                                            // Jika check-in sudah ada dan check-out belum dipilih.
+                                            // Kalau check-in sudah dipilih dan check-out belum dipilih,
+                                            // tanggal kedua diproses sebagai kandidat check-out.
                                             if (selectedDay.isAfter(
-                                              // Cek apakah tanggal kedua setelah check-in.
-                                              tempCheckIn!, // Tanggal check-in sementara.
+                                              // Check-out harus berada setelah tanggal check-in.
+                                              tempCheckIn!, // Tanggal check-in sementara yang sedang dipakai sebagai pembanding.
                                             )) {
-                                              // Jika tanggal valid sebagai check-out.
                                               tempCheckOut =
-                                                  selectedDay; // Simpan sebagai check-out.
+                                                  selectedDay; // Karena tanggalnya valid, simpan sebagai check-out sementara.
                                             } else {
-                                              // Jika user memilih tanggal sebelum/sama dengan check-in.
+                                              // Kalau user memilih tanggal yang sama atau sebelum check-in,
+                                              // pilihan itu dianggap sebagai koreksi check-in, bukan check-out.
                                               tempCheckIn =
-                                                  selectedDay; // Reset check-in ke tanggal baru.
+                                                  selectedDay; // Reset check-in ke tanggal baru yang dipilih user.
                                               tempCheckOut =
-                                                  null; // Kosongkan check-out.
-                                            } // Menutup blok kode.
-                                          } // Menutup blok kode.
+                                                  null; // Check-out dikosongkan supaya user memilih akhir rentang lagi.
+                                            }
+                                          }
                                         });
-                                      }, // Menutup blok kode.
+                                      },
                                     ),
                             ),
-                          ], // Menutup blok kode.
+                          ],
                         ),
                       ),
                     ),
                     const SizedBox(
                       height: 10,
-                    ), // Mendeklarasikan nilai atau constructor konstan.
+                    ),
                     Row(
                       // Baris tombol aksi date picker.
                       mainAxisAlignment: MainAxisAlignment
@@ -689,15 +668,13 @@ class _BookingPageState extends State<BookingPage> {
                           width: 84, // Lebar tombol Cancel.
                           height: 42, // Tinggi tombol Cancel.
                           child: TextButton(
-                            // Tombol untuk membatalkan pilihan tanggal.
+                            // Tombol Cancel hanya menutup dialog dan membuang perubahan tanggal sementara.
                             onPressed: () {
-                              // Aksi saat Cancel ditekan.
                               Navigator.pop(
                                 context,
                               ); // Tutup dialog tanpa menyimpan tanggal sementara.
-                            }, // Menutup blok kode.
+                            },
                             child: const Text(
-                              // Menampilkan teks pada UI.
                               "Cancel",
                               style: TextStyle(
                                 color: Colors.red,
@@ -715,9 +692,8 @@ class _BookingPageState extends State<BookingPage> {
                           width: 100, // Lebar tombol Apply.
                           height: 42, // Tinggi tombol Apply.
                           child: ElevatedButton(
-                            // Tombol untuk menyimpan pilihan tanggal.
+                            // Tombol Apply memindahkan pilihan sementara ke state utama halaman booking.
                             style: ElevatedButton.styleFrom(
-                              // Style tombol Apply.
                               backgroundColor:
                                   primaryBlue, // Warna tombol Apply.
                               shape: RoundedRectangleBorder(
@@ -728,9 +704,8 @@ class _BookingPageState extends State<BookingPage> {
                               ),
                             ),
                             onPressed: () {
-                              // Aksi saat Apply ditekan.
                               setState(() {
-                                // Simpan pilihan tanggal ke state halaman booking.
+                                // Simpan check-in dan check-out yang dipilih di dialog ke halaman booking.
                                 checkIn =
                                     tempCheckIn; // Simpan check-in dari pilihan sementara.
                                 checkOut =
@@ -741,9 +716,8 @@ class _BookingPageState extends State<BookingPage> {
                               Navigator.pop(
                                 context,
                               ); // Tutup dialog setelah pilihan disimpan.
-                            }, // Menutup blok kode.
+                            },
                             child: const Text(
-                              // Menampilkan teks pada UI.
                               "Apply",
                               style: TextStyle(
                                 color: Colors.white,
@@ -753,39 +727,37 @@ class _BookingPageState extends State<BookingPage> {
                             ),
                           ),
                         ),
-                      ], // Menutup blok kode.
+                      ],
                     ),
-                  ], // Menutup blok kode.
+                  ],
                 ),
-              ); // Menutup blok kode.
-            }, // Menutup blok kode.
+              );
+            },
           ),
-        ); // Menutup blok kode.
-      }, // Menutup blok kode.
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
+        );
+      },
+    );
+  }
 
   String formatDate(DateTime? date) {
+    // Helper tampilan tanggal di kartu check-in/check-out.
     if (date == null) {
-      // Mengecek kondisi tertentu.
-      return ""; // Mengembalikan nilai dari fungsi.
-    } // Menutup blok kode.
+      return "";
+    }
     return DateFormat(
       'dd MMM yyyy',
-    ).format(date); // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+    ).format(date);
+  }
 
   Widget _sectionHeader(IconData icon, String title) {
-    // Membuat widget tampilan.
+    // Header kecil untuk memisahkan section Date, Guest, Room Type, dan Add-on.
     return Row(
-      // Mengembalikan nilai dari fungsi.
       children: [
-        Icon(icon, size: 16, color: primaryBlue), // Menampilkan ikon pada UI.
+        Icon(icon, size: 16, color: primaryBlue),
         const SizedBox(
           width: 5,
-        ), // Mendeklarasikan nilai atau constructor konstan.
+        ),
         Text(
-          // Menampilkan teks pada UI.
           title,
           style: const TextStyle(
             color: primaryBlue,
@@ -793,88 +765,83 @@ class _BookingPageState extends State<BookingPage> {
             fontSize: 14,
           ),
         ),
-      ], // Menutup blok kode.
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
+      ],
+    );
+  }
 
   Future<void> handleBooking() async {
-    // Menjalankan proses asynchronous booking.
+    // Submit booking setelah user memilih tanggal, tamu, room type, dan add-on.
     if (checkIn == null || checkOut == null) {
-      // Mengecek kondisi tertentu.
       setState(() {
-        // Memperbarui state tampilan.
         bookingError =
-            "Please select check-in and check-out dates first."; // Mengolah data booking.
+            "Please select check-in and check-out dates first.";
       });
       return;
-    } // Menutup blok kode.
+    }
 
     if (roomTypes.isEmpty) {
-      // Mengecek kondisi tertentu.
+      // Booking tidak bisa dibuat jika filter tamu membuat semua room type tidak tersedia.
       setState(() {
-        // Memperbarui state tampilan.
         bookingError =
-            "No room types available for this selection."; // Mengolah data booking.
+            "No room types available for this selection.";
       });
       return;
-    } // Menutup blok kode.
+    }
 
     setState(() {
-      // Memperbarui state tampilan.
-      isBooking = true; // Mengolah data booking.
-      bookingError = null; // Mengolah data booking.
+      // Kunci tombol booking dan bersihkan error lama selama request berjalan.
+      isBooking = true;
+      bookingError = null;
     });
 
     showDialog(
+      // Loading modal menjaga user tetap di halaman saat booking dikirim ke API.
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(child: CircularProgressIndicator()),
-    ); // Menutup blok kode.
+    );
 
     try {
-      // Memulai blok penanganan error.
       final selectedAddons = addons
           .where((a) => a.qty > 0)
-          .toList(); // Menyimpan nilai final.
+          .toList();
       final selectedRoomTypeData =
-          roomTypes[selectedRoomType]; // Menyimpan nilai final.
+          roomTypes[selectedRoomType];
 
       if (selectedRoomTypeData.availableRooms <= 0) {
-        // Mengecek kondisi tertentu.
+        // Guard tambahan kalau stok berubah setelah data halaman pertama kali dimuat.
         throw Exception("${selectedRoomTypeData.name} is sold out.");
-      } // Menutup blok kode.
+      }
 
       if (selectedRoomTypeData.sampleRoomId == 0) {
-        // Mengecek kondisi tertentu.
+        // Backend membutuhkan room_id nyata, bukan hanya room_type_id.
         throw Exception("No room available for ${selectedRoomTypeData.name}");
-      } // Menutup blok kode.
+      }
 
       final response = await BookingClient.create(
-        // Menyimpan nilai final.
         roomId: selectedRoomTypeData.sampleRoomId,
         checkIn: checkIn!,
         checkOut: checkOut!,
         guestTotal: guestTotal,
         selectedAddons: selectedAddons,
-      ); // Menutup blok kode.
+      );
 
-      if (mounted) Navigator.pop(context); // Mengecek kondisi tertentu.
+      if (mounted) Navigator.pop(context);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        // Mengecek kondisi tertentu.
-        final data = json.decode(response.body); // Menyimpan nilai final.
-        final bookingData = data['data']; // Menyimpan nilai final.
+        // Booking berhasil dibuat, lanjutkan ke checkout untuk memilih metode pembayaran.
+        final data = json.decode(response.body);
+        final bookingData = data['data'];
 
         if (mounted) {
-          // Mengecek kondisi tertentu.
           Navigator.push(
-            // Mengatur navigasi halaman.
             context,
             MaterialPageRoute(
               builder: (_) => CheckoutPage(
-                bookingId: bookingData['id'], // Mengolah data booking.
+                bookingId: bookingData['id'],
                 bookingCode:
-                    bookingData['booking_code'], // Mengolah data booking.
+                    bookingData['booking_code'],
+                pdfReceipt: bookingData['pdf_receipt']?.toString(),
                 roomName: selectedRoomTypeData.name,
                 nights: nights,
                 roomPrice: selectedRoomTypeData.minPrice * nights,
@@ -888,85 +855,76 @@ class _BookingPageState extends State<BookingPage> {
                 hotelThumbnail: currentHotel?.thumbnail,
               ),
             ),
-          ); // Menutup blok kode.
-        } // Menutup blok kode.
+          );
+        }
       } else {
+        // Respons gagal dari backend diterjemahkan menjadi pesan yang bisa dibaca user.
         if (mounted) {
-          // Mengecek kondisi tertentu.
           setState(() {
-            // Memperbarui state tampilan.
             bookingError = _messageFromResponse(
               response.body,
-            ); // Mengolah data booking.
+            );
           });
-        } // Menutup blok kode.
-      } // Menutup blok kode.
+        }
+      }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Mengecek kondisi tertentu.
+      if (mounted) Navigator.pop(context);
       if (mounted) {
-        // Mengecek kondisi tertentu.
         setState(() {
-          // Memperbarui state tampilan.
-          bookingError = _cleanErrorMessage(e); // Mengolah data booking.
+          bookingError = _cleanErrorMessage(e);
         });
-      } // Menutup blok kode.
+      }
     } finally {
       if (mounted) {
-        // Mengecek kondisi tertentu.
         setState(() {
-          // Memperbarui state tampilan.
-          isBooking = false; // Mengolah data booking.
+          isBooking = false;
         });
-      } // Menutup blok kode.
-    } // Menutup blok kode.
-  } // Menutup blok kode.
+      }
+    }
+  }
 
   String _messageFromResponse(String body) {
+    // Mengambil pesan error backend dari format message atau errors[field].
     try {
-      // Memulai blok penanganan error.
-      final decoded = json.decode(body); // Menyimpan nilai final.
+      final decoded = json.decode(body);
       if (decoded is Map<String, dynamic>) {
-        // Mengecek kondisi tertentu.
         final message = decoded['message']
-            ?.toString(); // Menyimpan nilai final.
+            ?.toString();
         if (message != null && message.isNotEmpty)
-          return message; // Mengecek kondisi tertentu.
+          return message;
 
-        final errors = decoded['errors']; // Menyimpan nilai final.
+        final errors = decoded['errors'];
         if (errors is Map && errors.isNotEmpty) {
-          // Mengecek kondisi tertentu.
-          final firstError = errors.values.first; // Menyimpan nilai final.
+          final firstError = errors.values.first;
           if (firstError is List && firstError.isNotEmpty) {
-            // Mengecek kondisi tertentu.
             return firstError.first
-                .toString(); // Mengembalikan nilai dari fungsi.
-          } // Menutup blok kode.
+                .toString();
+          }
           if (firstError is String && firstError.isNotEmpty)
-            return firstError; // Mengecek kondisi tertentu.
-        } // Menutup blok kode.
-      } // Menutup blok kode.
+            return firstError;
+        }
+      }
     } catch (_) {
       // Fall through to generic text below.
-    } // Menutup blok kode.
+    }
 
-    return "Failed to create booking. Please try again."; // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+    return "Failed to create booking. Please try again.";
+  }
 
   String _cleanErrorMessage(Object error) {
+    // Error lokal dan error JSON backend dibuat seragam sebelum ditampilkan.
     final text = error.toString().replaceFirst(
       'Exception: ',
       '',
-    ); // Menyimpan nilai final.
+    );
     if (text.trim().startsWith('{'))
-      return _messageFromResponse(text); // Mengecek kondisi tertentu.
-    return text.replaceFirst('Error: ', ''); // Mengembalikan nilai dari fungsi.
-  } // Menutup blok kode.
+      return _messageFromResponse(text);
+    return text.replaceFirst('Error: ', '');
+  }
 
-  @override // Menimpa method bawaan Flutter.
+  @override
   Widget build(BuildContext context) {
-    // Membuat widget tampilan.
     return Scaffold(
-      // Mengembalikan nilai dari fungsi.
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -974,7 +932,6 @@ class _BookingPageState extends State<BookingPage> {
         centerTitle: true,
         toolbarHeight: 48,
         title: const Text(
-          // Menampilkan teks pada UI.
           "Request To Book",
           style: TextStyle(
             color: Colors.black,
@@ -986,17 +943,16 @@ class _BookingPageState extends State<BookingPage> {
       body: isLoading
           ? const Center(
               child: CircularProgressIndicator(),
-            ) //DAFTAR ISI HOTEL SCROLL
-          : Column(
+            ) // LOADING SAAT DATA HOTEL, ROOM TYPE, DAN ADD-ON SEDANG DIAMBIL
+          : Column( // DAFTAR ISI HALAMAN BOOKING SETELAH DATA BERHASIL DIMUAT
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: SingleChildScrollView( // AREA SCROLL UNTUK ISI BOOKING AGAR SEMUA SECTION BISA DIBACA
                     padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Hotel Info
-                        Row(
+                        Row( // BAGIAN INFORMASI HOTEL YANG SEDANG DIBOOKING
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
@@ -1011,18 +967,16 @@ class _BookingPageState extends State<BookingPage> {
                                       errorBuilder:
                                           (context, error, stackTrace) {
                                             return Container(
-                                              // Mengembalikan nilai dari fungsi.
                                               width: 56,
                                               height: 56,
                                               color: Colors.grey.shade300,
                                               child: const Icon(
-                                                // Menampilkan ikon pada UI.
                                                 Icons.hotel,
                                                 size: 26,
                                               ),
-                                            ); // Menutup blok kode.
-                                          }, // Menutup blok kode.
-                                    ) // Menutup blok kode.
+                                            );
+                                          },
+                                    )
                                   : Container(
                                       width: 56,
                                       height: 56,
@@ -1030,18 +984,17 @@ class _BookingPageState extends State<BookingPage> {
                                       child: const Icon(
                                         Icons.hotel,
                                         size: 26,
-                                      ), // Menampilkan ikon pada UI.
+                                      ),
                                     ),
                             ),
                             const SizedBox(
                               width: 9,
-                            ), // Mendeklarasikan nilai atau constructor konstan.
+                            ),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    // Menampilkan teks pada UI.
                                     currentHotel?.name ?? "Loading hotel...",
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
@@ -1050,21 +1003,19 @@ class _BookingPageState extends State<BookingPage> {
                                   ),
                                   const SizedBox(
                                     height: 3,
-                                  ), // Mendeklarasikan nilai atau constructor konstan.
+                                  ),
                                   Row(
                                     children: [
                                       const Icon(
-                                        // Mendeklarasikan nilai atau constructor konstan.
                                         Icons.location_on_outlined,
                                         size: 12,
                                         color: Colors.grey,
                                       ),
                                       const SizedBox(
                                         width: 2,
-                                      ), // Mendeklarasikan nilai atau constructor konstan.
+                                      ),
                                       Expanded(
                                         child: Text(
-                                          // Menampilkan teks pada UI.
                                           currentHotel?.address ??
                                               "Loading address...",
                                           style: const TextStyle(
@@ -1073,25 +1024,24 @@ class _BookingPageState extends State<BookingPage> {
                                           ),
                                         ),
                                       ),
-                                    ], // Menutup blok kode.
+                                    ],
                                   ),
-                                ], // Menutup blok kode.
+                                ],
                               ),
                             ),
-                          ], // Menutup blok kode.
+                          ],
                         ),
                         const SizedBox(
                           height: 18,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        // Date Section
-                        _sectionHeader(Icons.calendar_today_outlined, "Date"),
+                        ),
+                        _sectionHeader(Icons.calendar_today_outlined, "Date"), // BAGIAN UNTUK MENENTUKAN TANGGAL CHECK-IN DAN CHECK-OUT
                         const SizedBox(
-                          height: 10,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        Row(
+                          height: 10, // Memberi jarak antara judul Date dan kartu tanggal.
+                        ),
+                        Row( // BAGIAN KARTU TANGGAL UNTUK MEMBUKA DIALOG DATE PICKER
                           children: [
                             Expanded(
-                              child: GestureDetector(
+                              child: GestureDetector( // KARTU CHECK-IN UNTUK MEMILIH TANGGAL MULAI MENGINAP
                                 onTap: pickDateRange,
                                 child: Container(
                                   height: 66,
@@ -1105,49 +1055,44 @@ class _BookingPageState extends State<BookingPage> {
                                         CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Row(
-                                        // Mendeklarasikan nilai atau constructor konstan.
+                                      const Row( // LABEL CHECK-IN DI DALAM KARTU TANGGAL
                                         children: [
                                           Icon(
-                                            // Menampilkan ikon pada UI.
                                             Icons.calendar_month_outlined,
                                             size: 14,
                                           ),
                                           SizedBox(width: 6),
                                           Text(
-                                            // Menampilkan teks pada UI.
                                             "Check - In",
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w500,
                                             ),
                                           ),
-                                        ], // Menutup blok kode.
+                                        ],
                                       ),
                                       if (checkIn != null) ...[
-                                        // Mengecek kondisi tertentu.
                                         const SizedBox(
                                           height: 6,
-                                        ), // Mendeklarasikan nilai atau constructor konstan.
+                                        ),
                                         Text(
-                                          // Menampilkan teks pada UI.
                                           formatDate(checkIn),
                                           style: const TextStyle(
                                             color: Colors.grey,
                                             fontSize: 11,
                                           ),
                                         ),
-                                      ], // Menutup blok kode.
-                                    ], // Menutup blok kode.
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
                             const SizedBox(
                               width: 10,
-                            ), // Mendeklarasikan nilai atau constructor konstan.
+                            ),
                             Expanded(
-                              child: GestureDetector(
+                              child: GestureDetector( // KARTU CHECK-OUT UNTUK MEMILIH TANGGAL SELESAI MENGINAP
                                 onTap: pickDateRange,
                                 child: Container(
                                   height: 66,
@@ -1162,49 +1107,44 @@ class _BookingPageState extends State<BookingPage> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       const Row(
-                                        // Mendeklarasikan nilai atau constructor konstan.
                                         children: [
                                           Icon(
-                                            // Menampilkan ikon pada UI.
                                             Icons.calendar_month_outlined,
                                             size: 14,
                                           ),
                                           SizedBox(width: 6),
                                           Text(
-                                            // Menampilkan teks pada UI.
                                             "Check - Out",
                                             style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w500,
                                             ),
                                           ),
-                                        ], // Menutup blok kode.
+                                        ],
                                       ),
                                       if (checkOut != null) ...[
-                                        // Mengecek kondisi tertentu.
                                         const SizedBox(
                                           height: 6,
-                                        ), // Mendeklarasikan nilai atau constructor konstan.
+                                        ),
                                         Text(
-                                          // Menampilkan teks pada UI.
                                           formatDate(checkOut),
                                           style: const TextStyle(
                                             color: Colors.grey,
                                             fontSize: 11,
                                           ),
                                         ),
-                                      ], // Menutup blok kode.
-                                    ], // Menutup blok kode.
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                          ], // Menutup blok kode.
+                          ],
                         ),
                         const SizedBox(
                           height: 10,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        Center(
+                        ),
+                        Center( // BAGIAN INFORMASI JUMLAH MALAM DARI CHECK-IN SAMPAI CHECK-OUT
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
@@ -1215,7 +1155,6 @@ class _BookingPageState extends State<BookingPage> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              // Menampilkan teks pada UI.
                               "$nights Nights Selected",
                               style: const TextStyle(
                                 color: Colors.white,
@@ -1227,22 +1166,20 @@ class _BookingPageState extends State<BookingPage> {
                         ),
                         const SizedBox(
                           height: 16,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
+                        ),
                         if (bookingError != null) ...[
-                          // Mengecek kondisi tertentu.
                           InlineErrorBox(
                             message: bookingError!,
-                          ), // Mengolah data booking.
+                          ),
                           const SizedBox(
                             height: 16,
-                          ), // Mendeklarasikan nilai atau constructor konstan.
-                        ], // Menutup blok kode.
-                        // Guest Section
-                        _sectionHeader(Icons.people_outline, "Guest"),
+                          ),
+                        ],
+                        _sectionHeader(Icons.people_outline, "Guest"), // BAGIAN UNTUK MENENTUKAN JUMLAH GUEST YANG AKAN MENGINAP
                         const SizedBox(
-                          height: 10,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        Container(
+                          height: 10, // Memberi jarak antara judul Guest dan dropdown jumlah tamu.
+                        ),
+                        Container( // KOTAK DROPDOWN UNTUK MEMILIH JUMLAH GUEST
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           decoration: BoxDecoration(
                             color: const Color(0xffF5F5F5),
@@ -1254,105 +1191,92 @@ class _BookingPageState extends State<BookingPage> {
                               isExpanded: true,
                               items: [1, 2, 3, 4, 5, 6].map((value) {
                                 return DropdownMenuItem(
-                                  // Mengembalikan nilai dari fungsi.
                                   value: value,
                                   child: Text(
-                                    // Menampilkan teks pada UI.
                                     "$value Guest${value > 1 ? 's' : ''}",
                                   ),
-                                ); // Menutup blok kode.
+                                );
                               }).toList(),
                               onChanged: (value) {
                                 setState(() {
-                                  // Memperbarui state tampilan.
                                   guestTotal = value ?? 2;
-                                  bookingError = null; // Mengolah data booking.
+                                  bookingError = null;
                                 });
-                                loadData();
-                              }, // Menutup blok kode.
+                                loadData(); // FILTER ULANG ROOM TYPE BERDASARKAN JUMLAH GUEST TERBARU
+                              },
                             ),
                           ),
                         ),
                         const SizedBox(
                           height: 16,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        // Room Type Section
-                        _sectionHeader(Icons.bed_outlined, "Room Type"),
+                        ),
+                        _sectionHeader(Icons.bed_outlined, "Room Type"), // BAGIAN UNTUK MEMILIH TIPE KAMAR YANG SESUAI JUMLAH GUEST
                         const SizedBox(
-                          height: 10,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        ListView.builder(
+                          height: 10, // Memberi jarak antara judul Room Type dan daftar kartu kamar.
+                        ),
+                        ListView.builder( // DAFTAR TIPE KAMAR YANG SUDAH DIFILTER BERDASARKAN GUEST
                           itemCount: roomTypes.length,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
                             return RoomTypeCard(
-                              // Mengembalikan nilai dari fungsi.
                               roomType: roomTypes[index],
                               isSelected: selectedRoomType == index,
                               onTap: () {
                                 setState(() {
-                                  // Memperbarui state tampilan.
                                   selectedRoomType = index;
-                                  bookingError = null; // Mengolah data booking.
+                                  bookingError = null;
                                 });
-                              }, // Menutup blok kode.
+                              },
                               onUnavailableTap: () {
                                 final roomType =
-                                    roomTypes[index]; // Menyimpan nilai final.
+                                    roomTypes[index];
                                 setState(() {
-                                  // Memperbarui state tampilan.
                                   bookingError =
                                       roomType.availableRooms <=
-                                          0 // Mengolah data booking.
+                                          0
                                       ? "${roomType.name} is sold out."
                                       : "${roomType.name} cannot fit $guestTotal guests.";
                                 });
-                              }, // Menutup blok kode.
+                              },
                               guestTotal: guestTotal,
-                            ); // Menutup blok kode.
-                          }, // Menutup blok kode.
+                            );
+                          },
                         ),
                         const SizedBox(
                           height: 8,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        // Add-on Section
-                        _sectionHeader(Icons.add_circle_outline, "Add-on"),
+                        ),
+                        _sectionHeader(Icons.add_circle_outline, "Add-on"), // BAGIAN UNTUK MENAMBAH LAYANAN TAMBAHAN BOOKING
                         const SizedBox(
-                          height: 10,
-                        ), // Mendeklarasikan nilai atau constructor konstan.
-                        ListView.builder(
+                          height: 10, // Memberi jarak antara judul Add-on dan daftar add-on.
+                        ),
+                        ListView.builder( // DAFTAR ADD-ON DENGAN TOMBOL TAMBAH DAN KURANG JUMLAH
                           itemCount: addons.length,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
                             return AddonCard(
-                              // Mengembalikan nilai dari fungsi.
                               addon: addons[index],
                               onAdd: () {
                                 setState(() {
-                                  // Memperbarui state tampilan.
                                   addons[index].qty++;
                                 });
-                              }, // Menutup blok kode.
+                              },
                               onRemove: () {
                                 if (addons[index].qty > 0) {
-                                  // Mengecek kondisi tertentu.
                                   setState(() {
-                                    // Memperbarui state tampilan.
                                     addons[index].qty--;
                                   });
-                                } // Menutup blok kode.
-                              }, // Menutup blok kode.
-                            ); // Menutup blok kode.
-                          }, // Menutup blok kode.
+                                }
+                              },
+                            );
+                          },
                         ),
-                      ], // Menutup blok kode.
+                      ],
                     ),
                   ),
                 ),
-                // Bottom Bar
-                Container(
+                Container( // BOTTOM BAR UNTUK MENAMPILKAN TOTAL HARGA DAN TOMBOL BOOKING
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                   decoration: BoxDecoration(
                     color: Colors.white,
@@ -1361,7 +1285,7 @@ class _BookingPageState extends State<BookingPage> {
                         blurRadius: 10,
                         color: Colors.black.withValues(alpha: 0.05),
                       ),
-                    ], // Menutup blok kode.
+                    ],
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1370,12 +1294,10 @@ class _BookingPageState extends State<BookingPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            // Mendeklarasikan nilai atau constructor konstan.
                             "Total Price",
                             style: TextStyle(color: Colors.grey, fontSize: 11),
                           ),
                           Text(
-                            // Menampilkan teks pada UI.
                             currency.format(totalPrice),
                             style: const TextStyle(
                               color: orange,
@@ -1383,9 +1305,9 @@ class _BookingPageState extends State<BookingPage> {
                               fontSize: 17,
                             ),
                           ),
-                        ], // Menutup blok kode.
+                        ],
                       ),
-                      SizedBox(
+                      SizedBox( // TOMBOL UNTUK MENGIRIM DATA BOOKING KE BACKEND
                         width: 124,
                         height: 42,
                         child: ElevatedButton(
@@ -1397,9 +1319,9 @@ class _BookingPageState extends State<BookingPage> {
                           ),
                           onPressed: isBooking
                               ? null
-                              : handleBooking, // Mengolah data booking.
+                              : handleBooking,
                           child:
-                              isBooking // Mengolah data booking.
+                              isBooking
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
@@ -1407,10 +1329,9 @@ class _BookingPageState extends State<BookingPage> {
                                     strokeWidth: 2,
                                     color: Colors.white,
                                   ),
-                                ) // Menutup blok kode.
+                                )
                               : const Text(
-                                  // Menampilkan teks pada UI.
-                                  "Booking", // Mengolah data booking.
+                                  "Booking",
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -1419,11 +1340,11 @@ class _BookingPageState extends State<BookingPage> {
                                 ),
                         ),
                       ),
-                    ], // Menutup blok kode.
+                    ],
                   ),
                 ),
-              ], // Menutup blok kode.
+              ],
             ),
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
-} // Menutup blok kode.
+    );
+  }
+}

@@ -8,10 +8,10 @@ class PaymentMethodTile extends StatelessWidget {
   final VoidCallback onTap; // Aksi saat tile ditekan.
 
   const PaymentMethodTile({
-    super.key, // Key widget.
-    required this.title, // Menerima nama metode pembayaran.
-    required this.isSelected, // Menerima status terpilih.
-    required this.onTap, // Menerima callback klik.
+    super.key, // Key opsional untuk identitas widget di tree Flutter.
+    required this.title, // Nama metode pembayaran yang tampil di tile.
+    required this.isSelected, // Status untuk membedakan tile aktif dan tidak aktif.
+    required this.onTap, // Callback untuk memilih metode pembayaran ini.
   });
 
   @override

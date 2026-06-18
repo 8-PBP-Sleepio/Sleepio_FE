@@ -10,10 +10,10 @@ class DatePickerCard extends StatelessWidget {
   final VoidCallback onTap; // Aksi saat kartu ditekan.
 
   const DatePickerCard({
-    super.key, // Key widget.
-    required this.checkIn, // Menerima tanggal check-in.
-    required this.checkOut, // Menerima tanggal check-out.
-    required this.onTap, // Menerima callback saat ditekan.
+    super.key, // Key opsional untuk identitas widget di tree Flutter.
+    required this.checkIn, // Tanggal awal yang akan ditampilkan di kartu.
+    required this.checkOut, // Tanggal akhir yang akan ditampilkan di kartu.
+    required this.onTap, // Callback untuk membuka dialog pemilihan tanggal.
   });
 
   String _formatDate(DateTime date) {

@@ -1,229 +1,233 @@
-import 'dart:async'; // Mengimpor dependency yang dibutuhkan.
-import 'package:flutter/material.dart'; // Mengimpor dependency yang dibutuhkan.
-import 'package:intl/intl.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
-import 'payment_success_page.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../models/addon_model.dart'; // Mengimpor dependency yang dibutuhkan.
-import '../../theme/app_colors.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'payment_success_page.dart';
+import '../../models/addon_model.dart';
+import '../../theme/app_colors.dart';
 
-class QRISPaymentPage extends StatefulWidget { // Mendeklarasikan class.
-  final String bookingCode; // Menyimpan nilai final.
-  final int totalPrice; // Menyimpan nilai final.
-  final int roomPrice; // Menyimpan nilai final.
-  final int addonPrice; // Menyimpan nilai final.
-  final int adminFee; // Menyimpan nilai final.
-  final String hotelName; // Menyimpan nilai final.
-  final String hotelAddress; // Menyimpan nilai final.
-  final String roomName; // Menyimpan nilai final.
-  final int nights; // Menyimpan nilai final.
-  final DateTime checkIn; // Menyimpan nilai final.
-  final DateTime checkOut; // Menyimpan nilai final.
-  final List<AddonModel> selectedAddons; // Menyimpan nilai final.
-  final String paymentMethod; // Menyimpan nilai final.
+class QRISPaymentPage extends StatefulWidget {
+  final String bookingCode; // Kode booking yang sudah dibuat sebelum payment.
+  final int totalPrice; // Total pembayaran setelah admin fee.
+  final int roomPrice; // Harga kamar untuk receipt.
+  final int addonPrice; // Harga add-on untuk receipt.
+  final int adminFee; // Admin fee checkout.
+  final String hotelName; // Nama hotel yang akan muncul di success dan receipt.
+  final String hotelAddress; // Alamat hotel untuk receipt.
+  final String roomName; // Nama kamar yang dibayar.
+  final int nights; // Durasi menginap.
+  final DateTime checkIn; // Tanggal check-in booking.
+  final DateTime checkOut; // Tanggal check-out booking.
+  final String? pdfReceipt; // Path PDF receipt dari backend untuk QR.
+  final List<AddonModel> selectedAddons; // Add-on yang ikut masuk receipt.
+  final String paymentMethod; // Metode payment yang dipilih, yaitu QRIS.
 
-  const QRISPaymentPage({ // Mendeklarasikan nilai atau constructor konstan.
-    super.key, // Penjelasan baris kode.
-    required this.bookingCode, // Mengolah data booking.
-    required this.totalPrice, // Penjelasan baris kode.
-    required this.roomPrice, // Penjelasan baris kode.
-    required this.addonPrice, // Penjelasan baris kode.
-    required this.adminFee, // Penjelasan baris kode.
-    required this.hotelName, // Penjelasan baris kode.
-    required this.hotelAddress, // Penjelasan baris kode.
-    required this.roomName, // Penjelasan baris kode.
-    required this.nights, // Penjelasan baris kode.
-    required this.checkIn, // Penjelasan baris kode.
-    required this.checkOut, // Penjelasan baris kode.
-    required this.selectedAddons, // Penjelasan baris kode.
-    required this.paymentMethod, // Penjelasan baris kode.
-  }); // Penjelasan baris kode.
+  const QRISPaymentPage({
+    super.key,
+    required this.bookingCode,
+    required this.totalPrice,
+    required this.roomPrice,
+    required this.addonPrice,
+    required this.adminFee,
+    required this.hotelName,
+    required this.hotelAddress,
+    required this.roomName,
+    required this.nights,
+    required this.checkIn,
+    required this.checkOut,
+    this.pdfReceipt,
+    required this.selectedAddons,
+    required this.paymentMethod,
+  });
 
-  @override // Menimpa method bawaan Flutter.
-  State<QRISPaymentPage> createState() => _QRISPaymentPageState(); // Penjelasan baris kode.
-} // Menutup blok kode.
+  @override
+  State<QRISPaymentPage> createState() => _QRISPaymentPageState();
+}
 
-class _QRISPaymentPageState extends State<QRISPaymentPage> { // Mendeklarasikan class.
-  int seconds = 10; // Penjelasan baris kode.
+class _QRISPaymentPageState extends State<QRISPaymentPage> {
+  int seconds = 10; // Countdown simulasi sebelum pembayaran QRIS dianggap selesai.
 
-  Timer? timer; // Penjelasan baris kode.
-  final NumberFormat _currency = NumberFormat.currency( // Menyimpan nilai final.
-    locale: 'id_ID', // Penjelasan baris kode.
-    symbol: 'Rp ', // Penjelasan baris kode.
-    decimalDigits: 0, // Penjelasan baris kode.
-  ); // Menutup blok kode.
+  Timer? timer; // Timer yang mengurangi countdown setiap detik.
+  final NumberFormat _currency = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
 
-  @override // Menimpa method bawaan Flutter.
-  void initState() { // Menjalankan aksi tanpa nilai balik.
-    super.initState(); // Penjelasan baris kode.
+  @override
+  void initState() {
+    super.initState();
 
-    startTimer(); // Penjelasan baris kode.
-  } // Menutup blok kode.
+    startTimer();
+  }
 
-  void startTimer() { // Menjalankan aksi tanpa nilai balik.
-    timer = Timer.periodic(const Duration(seconds: 1), (timer) { // Penjelasan baris kode.
-      if (seconds == 0) { // Mengecek kondisi tertentu.
-        timer.cancel(); // Penjelasan baris kode.
+  // Simulasi pembayaran QRIS: setelah countdown selesai, user diarahkan ke halaman sukses.
+  void startTimer() {
+    timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (seconds == 0) {
+        timer.cancel();
 
-        Navigator.pushReplacement( // Mengatur navigasi halaman.
-          context, // Penjelasan baris kode.
+        Navigator.pushReplacement(
+          context,
 
-          MaterialPageRoute( // Penjelasan baris kode.
-            builder: (_) => PaymentSuccessPage( // Penjelasan baris kode.
-              bookingCode: widget.bookingCode, // Mengolah data booking.
-              totalPrice: widget.totalPrice, // Penjelasan baris kode.
-              roomPrice: widget.roomPrice, // Penjelasan baris kode.
-              addonPrice: widget.addonPrice, // Penjelasan baris kode.
-              adminFee: widget.adminFee, // Penjelasan baris kode.
-              hotelName: widget.hotelName, // Penjelasan baris kode.
-              hotelAddress: widget.hotelAddress, // Penjelasan baris kode.
-              roomName: widget.roomName, // Penjelasan baris kode.
-              nights: widget.nights, // Penjelasan baris kode.
-              checkIn: widget.checkIn, // Penjelasan baris kode.
-              checkOut: widget.checkOut, // Penjelasan baris kode.
-              selectedAddons: widget.selectedAddons, // Penjelasan baris kode.
-              paymentMethod: widget.paymentMethod, // Penjelasan baris kode.
-            ), // Penjelasan baris kode.
-          ), // Penjelasan baris kode.
-        ); // Menutup blok kode.
-      } else { // Penjelasan baris kode.
-        setState(() { // Memperbarui state tampilan.
-          seconds--; // Penjelasan baris kode.
-        }); // Penjelasan baris kode.
-      } // Menutup blok kode.
-    }); // Penjelasan baris kode.
-  } // Menutup blok kode.
+          MaterialPageRoute(
+            builder: (_) => PaymentSuccessPage(
+              bookingCode: widget.bookingCode,
+              totalPrice: widget.totalPrice,
+              roomPrice: widget.roomPrice,
+              addonPrice: widget.addonPrice,
+              adminFee: widget.adminFee,
+              hotelName: widget.hotelName,
+              hotelAddress: widget.hotelAddress,
+              roomName: widget.roomName,
+              nights: widget.nights,
+              checkIn: widget.checkIn,
+              checkOut: widget.checkOut,
+              pdfReceipt: widget.pdfReceipt,
+              selectedAddons: widget.selectedAddons,
+              paymentMethod: widget.paymentMethod,
+            ),
+          ),
+        );
+      } else {
+        setState(() {
+          seconds--;
+        });
+      }
+    });
+  }
 
-  @override // Menimpa method bawaan Flutter.
-  Widget build(BuildContext context) { // Membuat widget tampilan.
-    return Scaffold( // Mengembalikan nilai dari fungsi.
-      backgroundColor: Colors.white, // Penjelasan baris kode.
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
 
-      body: SafeArea( // Penjelasan baris kode.
-        child: Padding( // Penjelasan baris kode.
-          padding: const EdgeInsets.all(18), // Penjelasan baris kode.
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
 
-          child: Column( // Penjelasan baris kode.
-            crossAxisAlignment: CrossAxisAlignment.start, // Penjelasan baris kode.
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
 
-            children: [ // Penjelasan baris kode.
-              const SizedBox(height: 14), // Mendeklarasikan nilai atau constructor konstan.
+            children: [
+              const SizedBox(height: 14),
 
-              Center( // Penjelasan baris kode.
-                child: Container( // Penjelasan baris kode.
-                  padding: const EdgeInsets.symmetric( // Penjelasan baris kode.
-                    horizontal: 14, // Penjelasan baris kode.
-                    vertical: 8, // Penjelasan baris kode.
-                  ), // Penjelasan baris kode.
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
 
-                  decoration: BoxDecoration( // Penjelasan baris kode.
-                    color: const Color(0xffFDE7E3), // Penjelasan baris kode.
+                  decoration: BoxDecoration(
+                    color: const Color(0xffFDE7E3),
 
-                    borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
-                  ), // Penjelasan baris kode.
+                    borderRadius: BorderRadius.circular(8),
+                  ),
 
-                  child: Text( // Menampilkan teks pada UI.
-                    "Complete within 00:${seconds.toString().padLeft(2, '0')}", // Penjelasan baris kode.
+                  child: Text(
+                    "Complete within 00:${seconds.toString().padLeft(2, '0')}",
 
-                    style: const TextStyle( // Penjelasan baris kode.
-                      color: Colors.red, // Penjelasan baris kode.
+                    style: const TextStyle(
+                      color: Colors.red,
 
-                      fontWeight: FontWeight.bold, // Penjelasan baris kode.
-                    ), // Penjelasan baris kode.
-                  ), // Penjelasan baris kode.
-                ), // Penjelasan baris kode.
-              ), // Penjelasan baris kode.
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
 
-              const SizedBox(height: 12), // Mendeklarasikan nilai atau constructor konstan.
+              const SizedBox(height: 12),
 
-              const Center( // Mendeklarasikan nilai atau constructor konstan.
-                child: Text( // Menampilkan teks pada UI.
-                  "Payment time limit to secure your reservation.", // Penjelasan baris kode.
+              const Center(
+                child: Text(
+                  "Payment time limit to secure your reservation.",
 
-                  style: TextStyle(color: Colors.grey), // Penjelasan baris kode.
-                ), // Penjelasan baris kode.
-              ), // Penjelasan baris kode.
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
 
-              const SizedBox(height: 20), // Mendeklarasikan nilai atau constructor konstan.
+              const SizedBox(height: 20),
 
-              Expanded( // Penjelasan baris kode.
-                child: Container( // Penjelasan baris kode.
-                  width: double.infinity, // Penjelasan baris kode.
+              Expanded(
+                child: Container(
+                  width: double.infinity,
 
-                  padding: const EdgeInsets.all(14), // Penjelasan baris kode.
+                  padding: const EdgeInsets.all(14),
 
-                  decoration: BoxDecoration( // Penjelasan baris kode.
-                    color: Colors.white, // Penjelasan baris kode.
+                  decoration: BoxDecoration(
+                    color: Colors.white,
 
-                    borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
+                    borderRadius: BorderRadius.circular(8),
 
-                    border: Border.all(color: Colors.grey.shade300), // Penjelasan baris kode.
-                  ), // Penjelasan baris kode.
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
 
-                  child: Column( // Penjelasan baris kode.
-                    children: [ // Penjelasan baris kode.
-                      Container( // Penjelasan baris kode.
-                        width: 176, // Penjelasan baris kode.
-                        height: 176, // Penjelasan baris kode.
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 176,
+                        height: 176,
 
-                        decoration: BoxDecoration( // Penjelasan baris kode.
-                          color: Colors.grey.shade100, // Penjelasan baris kode.
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
 
-                          borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
-                        ), // Penjelasan baris kode.
+                          borderRadius: BorderRadius.circular(8),
+                        ),
 
-                        child: const Icon(Icons.qr_code_2, size: 140), // Menampilkan ikon pada UI.
-                      ), // Penjelasan baris kode.
+                        child: const Icon(Icons.qr_code_2, size: 140),
+                      ),
 
-                      const SizedBox(height: 16), // Mendeklarasikan nilai atau constructor konstan.
+                      const SizedBox(height: 16),
 
-                      Container( // Penjelasan baris kode.
-                        width: double.infinity, // Penjelasan baris kode.
+                      Container(
+                        width: double.infinity,
 
-                        padding: const EdgeInsets.all(14), // Penjelasan baris kode.
+                        padding: const EdgeInsets.all(14),
 
-                        decoration: BoxDecoration( // Penjelasan baris kode.
-                          color: Colors.grey.shade100, // Penjelasan baris kode.
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
 
-                          borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
-                        ), // Penjelasan baris kode.
+                          borderRadius: BorderRadius.circular(8),
+                        ),
 
-                        child: Column( // Penjelasan baris kode.
-                          children: [ // Penjelasan baris kode.
-                            const Text("Total Payment"), // Mendeklarasikan nilai atau constructor konstan.
+                        child: Column(
+                          children: [
+                            const Text("Total Payment"),
 
-                            const SizedBox(height: 7), // Mendeklarasikan nilai atau constructor konstan.
+                            const SizedBox(height: 7),
 
-                            Text( // Menampilkan teks pada UI.
-                              _currency.format(widget.totalPrice), // Penjelasan baris kode.
+                            Text(
+                              _currency.format(widget.totalPrice),
 
-                              style: const TextStyle( // Penjelasan baris kode.
-                                fontSize: 16, // Penjelasan baris kode.
+                              style: const TextStyle(
+                                fontSize: 16,
 
-                                color: AppColors.primary, // Penjelasan baris kode.
+                                color: AppColors.primary,
 
-                                fontWeight: FontWeight.bold, // Penjelasan baris kode.
-                              ), // Penjelasan baris kode.
-                            ), // Penjelasan baris kode.
-                          ], // Menutup blok kode.
-                        ), // Penjelasan baris kode.
-                      ), // Penjelasan baris kode.
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
 
-                      const Spacer(), // Mendeklarasikan nilai atau constructor konstan.
-                    ], // Menutup blok kode.
-                  ), // Penjelasan baris kode.
-                ), // Penjelasan baris kode.
-              ), // Penjelasan baris kode.
-            ], // Menutup blok kode.
-          ), // Penjelasan baris kode.
-        ), // Penjelasan baris kode.
-      ), // Penjelasan baris kode.
-    ); // Menutup blok kode.
-  } // Menutup blok kode.
+                      const Spacer(),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-  @override // Menimpa method bawaan Flutter.
-  void dispose() { // Menjalankan aksi tanpa nilai balik.
-    timer?.cancel(); // Penjelasan baris kode.
-    super.dispose(); // Penjelasan baris kode.
-  } // Menutup blok kode.
-} // Menutup blok kode.
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+}
 
