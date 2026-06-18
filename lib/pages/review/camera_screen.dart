@@ -216,6 +216,7 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Widget _buildPreviewMode() {
+    //PREVIEW MODE: Menampilkan gambar yang sudah diambil, dengan tombol Retry dan Ok di bawahnya. */
     return Column(
       children: [
         Flexible(
@@ -258,6 +259,7 @@ class _CameraScreenState extends State<CameraScreen> {
 }
 
 class _PreviewActionButton extends StatelessWidget {
+  //Ini adalah widget custom untuk tombol Retry dan Ok, supaya style-nya sama.
   const _PreviewActionButton({required this.label, required this.onPressed});
 
   final String label;
