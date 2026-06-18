@@ -4,15 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/auth_service.dart';
+import '../../utils/toast_utils.dart';
 import '../../widgets/google_sign_in_web_button.dart';
 import 'loading_page.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, this.initialEmail, this.registerSuccessMessage});
+  const LoginPage({super.key, this.initialEmail});
 
   final String? initialEmail;
-  final String? registerSuccessMessage;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -77,40 +77,6 @@ class _LoginPageState extends State<LoginPage> {
     emailC.addListener(_handleEmailChanged);
     passwordC.addListener(_handlePasswordChanged);
     unawaited(_initializeGoogleSignIn());
-
-    if (widget.registerSuccessMessage != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_outline,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    widget.registerSuccessMessage!,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFF39C777),
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(18),
-            duration: const Duration(seconds: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        );
-      });
-    }
   }
 
   bool _isValidEmail(String email) {
@@ -272,15 +238,10 @@ class _LoginPageState extends State<LoginPage> {
     return emailError == null && passwordError == null;
   }
 
-  void _goToLoading(String successMessage) {
+  void _goToLoading() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => LoadingPage(
-          showLoginSuccess: true,
-          loginSuccessMessage: successMessage,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const LoadingPage()),
     );
   }
 
@@ -316,7 +277,9 @@ class _LoginPageState extends State<LoginPage> {
 
     if (!mounted) return;
 
-    _goToLoading('Google login successful');
+    ToastUtils.showSuccess(context, 'Google login successful');
+
+    _goToLoading();
   }
 
   Future<void> login() async {
@@ -340,7 +303,9 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      _goToLoading('Login successful');
+      ToastUtils.showSuccess(context, 'Login successful');
+
+      _goToLoading();
     } on AuthException catch (error) {
       if (!mounted) return;
 

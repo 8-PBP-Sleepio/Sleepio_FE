@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../services/auth_service.dart';
+import '../../utils/toast_utils.dart';
 import '../../widgets/google_sign_in_web_button.dart';
 import 'loading_page.dart';
 import 'login_page.dart';
@@ -264,23 +265,16 @@ class _RegisterPageState extends State<RegisterPage> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => RegisterSuccessLoadingPage(
-          initialEmail: emailC.text.trim(),
-          successMessage: 'Registration successful. Please log in.',
-        ),
+        builder: (_) =>
+            RegisterSuccessLoadingPage(initialEmail: emailC.text.trim()),
       ),
     );
   }
 
-  void _goToLoading(String successMessage) {
+  void _goToLoading() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => LoadingPage(
-          showLoginSuccess: true,
-          loginSuccessMessage: successMessage,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const LoadingPage()),
     );
   }
 
@@ -329,6 +323,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
+      ToastUtils.showSuccess(context, 'Registration successful');
+
       _goToLoginAfterRegister();
     } on AuthException catch (error) {
       if (!mounted) return;
@@ -372,7 +368,9 @@ class _RegisterPageState extends State<RegisterPage> {
 
     if (!mounted) return;
 
-    _goToLoading('Google sign up successful');
+    ToastUtils.showSuccess(context, 'Google sign up successful');
+
+    _goToLoading();
   }
 
   Future<void> registerWithGoogle() async {

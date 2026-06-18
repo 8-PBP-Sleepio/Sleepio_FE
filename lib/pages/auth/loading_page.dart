@@ -5,14 +5,7 @@ import 'package:flutter/services.dart';
 import '../home_page.dart';
 
 class LoadingPage extends StatefulWidget {
-  const LoadingPage({
-    super.key,
-    this.showLoginSuccess = false,
-    this.loginSuccessMessage = 'Login successful',
-  });
-
-  final bool showLoginSuccess;
-  final String loginSuccessMessage;
+  const LoadingPage({super.key});
 
   @override
   State<LoadingPage> createState() => _LoadingPageState();
@@ -67,12 +60,7 @@ class _LoadingPageState extends State<LoadingPage>
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => HomePage(
-          showLoginSuccess: widget.showLoginSuccess,
-          loginSuccessMessage: widget.loginSuccessMessage,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const HomePage()),
     );
   }
 

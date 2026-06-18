@@ -5,14 +5,9 @@ import 'package:flutter/material.dart';
 import 'login_page.dart';
 
 class RegisterSuccessLoadingPage extends StatefulWidget {
-  const RegisterSuccessLoadingPage({
-    super.key,
-    required this.initialEmail,
-    required this.successMessage,
-  });
+  const RegisterSuccessLoadingPage({super.key, required this.initialEmail});
 
   final String initialEmail;
-  final String successMessage;
 
   @override
   State<RegisterSuccessLoadingPage> createState() =>
@@ -38,10 +33,7 @@ class _RegisterSuccessLoadingPageState
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => LoginPage(
-          initialEmail: widget.initialEmail,
-          registerSuccessMessage: widget.successMessage,
-        ),
+        builder: (_) => LoginPage(initialEmail: widget.initialEmail),
       ),
     );
   }

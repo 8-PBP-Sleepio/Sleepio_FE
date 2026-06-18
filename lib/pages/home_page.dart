@@ -15,15 +15,8 @@ import 'profile/profile_page.dart';
 import 'wishlist_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({
-    super.key,
-    this.showLoginSuccess = false,
-    this.loginSuccessMessage = 'Login successful',
-    this.initialIndex = 0,
-  });
+  const HomePage({super.key, this.initialIndex = 0});
 
-  final bool showLoginSuccess;
-  final String loginSuccessMessage;
   final int initialIndex;
 
   @override
@@ -31,7 +24,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const Color successGreen = Color(0xFF39C777);
   static const Color scaffoldBg = Color(0xFFF3F4F6);
 
   late int selectedIndex;
@@ -44,38 +36,6 @@ class _HomePageState extends State<HomePage> {
         : widget.initialIndex > 3
         ? 3
         : widget.initialIndex;
-    if (widget.showLoginSuccess) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(
-                  Icons.check_circle_outline,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    widget.loginSuccessMessage,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: successGreen,
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(18),
-            duration: const Duration(seconds: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        );
-      });
-    }
   }
 
   @override
