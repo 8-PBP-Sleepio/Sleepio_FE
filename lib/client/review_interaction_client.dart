@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../services/auth_service.dart';
+import '../utils/error_message_utils.dart';
 import 'api_config.dart';
 
 class ReviewInteractionClient {
@@ -80,15 +81,11 @@ class ReviewInteractionClient {
   }
 
   static String _messageFromPayload(Map<String, dynamic> payload, int status) {
-    final errors = payload['errors'];
-    if (errors is Map && errors.isNotEmpty) {
-      final first = errors.values.first;
-      if (first is List && first.isNotEmpty) return first.first.toString();
-      if (first is String && first.isNotEmpty) return first;
-    }
+    final first = firstValidationMessage(payload['errors']);
+    if (first != null) return first;
 
     final message = payload['message']?.toString();
-    if (message != null && message.isNotEmpty) return message;
+    if (message != null && message.isNotEmpty) return toEnglishMessage(message);
 
     return 'Review request failed ($status).';
   }

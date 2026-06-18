@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 
 import '../../services/receipt_pdf_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/error_message_utils.dart';
 
 class ReceiptPdfPreviewPage extends StatelessWidget {
   const ReceiptPdfPreviewPage({super.key, required this.receiptData});
@@ -65,7 +66,7 @@ class ReceiptPdfPreviewPage extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Failed to create receipt: $error',
+                'Failed to create receipt: ${toEnglishMessage(error)}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.red),
               ),

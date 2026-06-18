@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../client/api_config.dart';
 import '../models/hotel_model.dart';
+import '../utils/error_message_utils.dart';
 import 'auth_service.dart';
 
 class WishlistService {
@@ -89,7 +90,9 @@ class WishlistService {
     try {
       final payload = _decodeBody(response.body);
       final message = payload['message']?.toString();
-      if (message != null && message.isNotEmpty) return message;
+      if (message != null && message.isNotEmpty) {
+        return toEnglishMessage(message);
+      }
     } catch (_) {
       // Fall back to a generic status message below.
     }

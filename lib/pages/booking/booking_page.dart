@@ -7,6 +7,7 @@ import '../../models/addon_model.dart';
 import '../../models/hotel_model.dart';
 import '../../models/room_type_model.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/error_message_utils.dart';
 import '../../widgets/addon_card.dart';
 import '../../widgets/inline_error_box.dart';
 import '../../widgets/room_type_card.dart';
@@ -672,6 +673,7 @@ class _BookingPageState extends State<BookingPage> {
                 hotelName: currentHotel?.name ?? "Hotel",
                 hotelAddress: currentHotel?.address ?? "",
                 hotelThumbnail: currentHotel?.thumbnail,
+                receiptDataUrl: bookingData['receipt_data_url']?.toString(),
               ),
             ),
           );
@@ -704,16 +706,13 @@ class _BookingPageState extends State<BookingPage> {
       final decoded = json.decode(body);
       if (decoded is Map<String, dynamic>) {
         final message = decoded['message']?.toString();
-        if (message != null && message.isNotEmpty) return message;
+        if (message != null && message.isNotEmpty) {
+          return toEnglishMessage(message);
+        }
 
         final errors = decoded['errors'];
-        if (errors is Map && errors.isNotEmpty) {
-          final firstError = errors.values.first;
-          if (firstError is List && firstError.isNotEmpty) {
-            return firstError.first.toString();
-          }
-          if (firstError is String && firstError.isNotEmpty) return firstError;
-        }
+        final firstError = firstValidationMessage(errors);
+        if (firstError != null) return firstError;
       }
     } catch (_) {
       // Fall through to generic text below.
@@ -725,7 +724,7 @@ class _BookingPageState extends State<BookingPage> {
   String _cleanErrorMessage(Object error) {
     final text = error.toString().replaceFirst('Exception: ', '');
     if (text.trim().startsWith('{')) return _messageFromResponse(text);
-    return text.replaceFirst('Error: ', '');
+    return toEnglishMessage(text);
   }
 
   @override

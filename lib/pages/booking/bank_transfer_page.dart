@@ -20,6 +20,7 @@ class BankTransferPage extends StatefulWidget {
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
+  final String? receiptDataUrl;
 
   const BankTransferPage({
     super.key,
@@ -36,6 +37,7 @@ class BankTransferPage extends StatefulWidget {
     required this.checkOut,
     required this.selectedAddons,
     required this.paymentMethod,
+    this.receiptDataUrl,
   });
 
   @override
@@ -79,6 +81,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
               checkOut: widget.checkOut,
               selectedAddons: widget.selectedAddons,
               paymentMethod: widget.paymentMethod,
+              receiptDataUrl: widget.receiptDataUrl,
             ),
           ),
         );

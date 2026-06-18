@@ -6,6 +6,7 @@ import '../../client/api_config.dart';
 import '../../client/review_interaction_client.dart';
 import '../../navigation/sleepio_navigation.dart';
 import '../../services/auth_service.dart';
+import '../../utils/error_message_utils.dart';
 import '../../widgets/sleepio_bottom_navigation_bar.dart';
 
 class ReviewDetailPage extends StatefulWidget {
@@ -181,7 +182,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
       setState(() => _review = review);
     } catch (error) {
       if (mounted) {
-        _showMessage(error.toString().replaceFirst('Exception: ', ''));
+        _showMessage(toEnglishMessage(error));
       }
     } finally {
       if (mounted) setState(() => _isLikeBusy = false);
@@ -219,7 +220,7 @@ class _ReviewDetailPageState extends State<ReviewDetailPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _commentError = error.toString().replaceFirst('Exception: ', '');
+        _commentError = toEnglishMessage(error);
       });
     } finally {
       if (mounted) setState(() => _isCommenting = false);

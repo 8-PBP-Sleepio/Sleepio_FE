@@ -492,11 +492,16 @@ class ReceiptPdfService {
   }
 
   static pw.Widget _qrCode(ReceiptPdfData data) {
+    final bookingCode = data.bookingCode.trim();
+    final qrData = bookingCode.isEmpty
+        ? 'Booking code unavailable'
+        : bookingCode;
+
     return pw.Column(
       children: [
         pw.BarcodeWidget(
           barcode: pw.Barcode.qrCode(),
-          data: data.bookingCode,
+          data: qrData,
           width: 96,
           height: 96,
         ),

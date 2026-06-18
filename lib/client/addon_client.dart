@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart';
 
 import '../models/addon_model.dart';
+import '../utils/error_message_utils.dart';
 import 'api_config.dart';
 
 class AddonClient {
@@ -15,7 +16,7 @@ class AddonClient {
       );
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body);
+        throw Exception(messageFromResponseBody(response.body));
       }
 
       final result = json.decode(response.body);

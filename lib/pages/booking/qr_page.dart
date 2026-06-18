@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../client/api_config.dart';
 import '../../models/addon_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/receipt_pdf_service.dart';
@@ -21,6 +22,7 @@ class QrPage extends StatelessWidget {
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
   final String? guestName;
+  final String? receiptDataUrl;
 
   const QrPage({
     super.key,
@@ -38,6 +40,7 @@ class QrPage extends StatelessWidget {
     required this.selectedAddons,
     required this.paymentMethod,
     this.guestName,
+    this.receiptDataUrl,
   });
 
   ReceiptPdfData get _receiptData => ReceiptPdfData(
@@ -61,6 +64,25 @@ class QrPage extends StatelessWidget {
 
   String get _guestName =>
       guestName ?? _userValue(const ['name', 'username'], '-');
+
+  String get _bookingCodeText {
+    final value = bookingCode.trim();
+    return value.isEmpty ? 'Booking code unavailable' : value;
+  }
+
+  String get _qrPayload {
+    final bookingCodeValue = bookingCode.trim();
+    if (bookingCodeValue.isNotEmpty) {
+      return ApiConfig.uri(
+        'receipts/${Uri.encodeComponent(bookingCodeValue)}',
+      ).toString();
+    }
+
+    final receiptUrl = receiptDataUrl?.trim();
+    if (receiptUrl != null && receiptUrl.isNotEmpty) return receiptUrl;
+
+    return _bookingCodeText;
+  }
 
   String _userValue(List<String> keys, String fallback) {
     final user = AuthService.currentSession?.user;
@@ -130,16 +152,31 @@ class QrPage extends StatelessWidget {
               child: Column(
                 children: [
                   // QR
-                  QrImageView(
-                    data: bookingCode,
-                    version: QrVersions.auto,
-                    size: 176,
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    color: Colors.white,
+                    child: QrImageView(
+                      data: _qrPayload,
+                      version: QrVersions.auto,
+                      size: 200,
+                      gapless: false,
+                      errorCorrectionLevel: QrErrorCorrectLevel.H,
+                      backgroundColor: Colors.white,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: Colors.black,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: Colors.black,
+                      ),
+                    ),
                   ),
 
                   const SizedBox(height: 12),
 
                   Text(
-                    bookingCode,
+                    _bookingCodeText,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,

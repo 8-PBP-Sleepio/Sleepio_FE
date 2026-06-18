@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart';
 
 import '../models/room_model.dart';
+import '../utils/error_message_utils.dart';
 import 'api_config.dart';
 
 class RoomClient {
@@ -15,7 +16,7 @@ class RoomClient {
       );
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body);
+        throw Exception(messageFromResponseBody(response.body));
       }
 
       final result = json.decode(response.body);
@@ -38,7 +39,7 @@ class RoomClient {
       );
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body);
+        throw Exception(messageFromResponseBody(response.body));
       }
 
       final result = json.decode(response.body);
@@ -58,13 +59,13 @@ class RoomClient {
       );
 
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(response.body);
+        throw Exception(messageFromResponseBody(response.body));
       }
 
       final result = json.decode(response.body);
       return RoomModel.fromJson(result['data']);
     } catch (e) {
-      return Future.error(e.toString());
+      return Future.error(toEnglishMessage(e));
     }
   }
 }

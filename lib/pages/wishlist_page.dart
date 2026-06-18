@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/hotel_model.dart';
 import '../services/wishlist_service.dart';
+import '../utils/error_message_utils.dart';
 import 'hotel/hotel_detail_page.dart';
 
 class WishlistPage extends StatefulWidget {
@@ -79,7 +80,7 @@ class _WishlistPageState extends State<WishlistPage> {
           if (snapshot.hasError) {
             return _WishlistMessage(
               icon: Icons.error_outline,
-              message: snapshot.error.toString(),
+              message: toEnglishMessage(snapshot.error),
               actionLabel: 'Try Again',
               onAction: _refreshWishlist,
             );

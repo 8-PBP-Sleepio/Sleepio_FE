@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../../client/api_config.dart';
+import '../../utils/error_message_utils.dart';
 import '../../utils/location_utils.dart';
 
 class FindLocationPage extends StatefulWidget {
@@ -94,7 +95,7 @@ class _FindLocationPageState extends State<FindLocationPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString().replaceFirst('Exception: ', '');
+        _error = toEnglishMessage(error);
         _isLoading = false;
       });
     }

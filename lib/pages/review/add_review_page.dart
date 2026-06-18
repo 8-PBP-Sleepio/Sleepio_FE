@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../client/api_config.dart';
 import '../../models/hotel_model.dart';
 import '../../services/auth_service.dart';
+import '../../utils/error_message_utils.dart';
 import 'camera_screen.dart';
 
 class AddReviewPage extends StatefulWidget {
@@ -351,7 +352,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
       }
     } catch (e) {
       if (mounted) {
-        _showSubmitError(e.toString().replaceFirst('Exception: ', ''));
+        _showSubmitError(toEnglishMessage(e));
       }
     } finally {
       if (mounted) {
@@ -374,14 +375,8 @@ class _AddReviewPageState extends State<AddReviewPage> {
   }
 
   String _messageFromPayload(Map<String, dynamic> payload, int statusCode) {
-    final errors = payload['errors'];
-    if (errors is Map && errors.isNotEmpty) {
-      final firstValue = errors.values.first;
-      if (firstValue is List && firstValue.isNotEmpty) {
-        return firstValue.first.toString();
-      }
-      if (firstValue is String && firstValue.isNotEmpty) return firstValue;
-    }
+    final firstError = firstValidationMessage(payload['errors']);
+    if (firstError != null) return firstError;
 
     final error = payload['error']?.toString();
     final friendlyError = _friendlyReviewError(error);
@@ -410,7 +405,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
       return 'This booking already has a review.';
     }
 
-    return text;
+    return toEnglishMessage(text);
   }
 
   void _showSubmitError(String message) {

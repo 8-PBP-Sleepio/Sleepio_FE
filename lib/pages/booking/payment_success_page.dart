@@ -23,6 +23,7 @@ class PaymentSuccessPage extends StatelessWidget {
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
+  final String? receiptDataUrl;
 
   const PaymentSuccessPage({
     super.key,
@@ -39,6 +40,7 @@ class PaymentSuccessPage extends StatelessWidget {
     required this.checkOut,
     required this.selectedAddons,
     required this.paymentMethod,
+    this.receiptDataUrl,
   });
 
   ReceiptPdfData get _receiptData => ReceiptPdfData(
@@ -172,6 +174,7 @@ class PaymentSuccessPage extends StatelessWidget {
                           checkOut: checkOut,
                           selectedAddons: selectedAddons,
                           paymentMethod: paymentMethod,
+                          receiptDataUrl: receiptDataUrl,
                         ),
                       ),
                     );

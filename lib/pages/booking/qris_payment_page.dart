@@ -20,6 +20,7 @@ class QRISPaymentPage extends StatefulWidget {
   final DateTime checkOut;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
+  final String? receiptDataUrl;
 
   const QRISPaymentPage({
     super.key,
@@ -36,6 +37,7 @@ class QRISPaymentPage extends StatefulWidget {
     required this.checkOut,
     required this.selectedAddons,
     required this.paymentMethod,
+    this.receiptDataUrl,
   });
 
   @override
@@ -82,6 +84,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
               checkOut: widget.checkOut,
               selectedAddons: widget.selectedAddons,
               paymentMethod: widget.paymentMethod,
+              receiptDataUrl: widget.receiptDataUrl,
             ),
           ),
         );

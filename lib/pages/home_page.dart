@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../client/api_config.dart';
+import '../utils/error_message_utils.dart';
 import '../widgets/sleepio_bottom_navigation_bar.dart';
 import 'hotel/find_location_page.dart';
 import 'history_page.dart';
@@ -614,7 +615,7 @@ class _HomeTabContentState extends State<_HomeTabContent> {
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: Text(
-                            'Failed to load hotels:\n${snapshot.error}',
+                            'Failed to load hotels:\n${toEnglishMessage(snapshot.error)}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.red),
                           ),

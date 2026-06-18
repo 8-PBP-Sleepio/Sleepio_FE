@@ -6,6 +6,7 @@ import 'qris_payment_page.dart';
 import '../../models/addon_model.dart';
 import '../../client/payment_client.dart';
 import '../../widgets/inline_error_box.dart';
+import '../../utils/error_message_utils.dart';
 import 'dart:convert';
 
 class CheckoutPage extends StatefulWidget {
@@ -22,6 +23,7 @@ class CheckoutPage extends StatefulWidget {
   final String hotelAddress;
   final String? hotelThumbnail;
   final List<AddonModel> selectedAddons;
+  final String? receiptDataUrl;
 
   const CheckoutPage({
     super.key,
@@ -38,6 +40,7 @@ class CheckoutPage extends StatefulWidget {
     required this.hotelAddress,
     this.hotelThumbnail,
     required this.selectedAddons,
+    this.receiptDataUrl,
   });
 
   @override
@@ -100,6 +103,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 checkOut: widget.checkOut,
                 selectedAddons: widget.selectedAddons,
                 paymentMethod: selectedPayment,
+                receiptDataUrl: widget.receiptDataUrl,
               ),
             ),
           );
@@ -121,6 +125,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 checkOut: widget.checkOut,
                 selectedAddons: widget.selectedAddons,
                 paymentMethod: selectedPayment,
+                receiptDataUrl: widget.receiptDataUrl,
               ),
             ),
           );
@@ -146,16 +151,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String _messageFromPayload(dynamic payload, {required String fallback}) {
     if (payload is Map<String, dynamic>) {
       final message = payload['message']?.toString();
-      if (message != null && message.isNotEmpty) return message;
+      if (message != null && message.isNotEmpty) {
+        return toEnglishMessage(message, fallback: fallback);
+      }
 
       final errors = payload['errors'];
-      if (errors is Map && errors.isNotEmpty) {
-        final firstError = errors.values.first;
-        if (firstError is List && firstError.isNotEmpty) {
-          return firstError.first.toString();
-        }
-        if (firstError is String && firstError.isNotEmpty) return firstError;
-      }
+      final firstError = firstValidationMessage(errors);
+      if (firstError != null) return firstError;
     }
 
     return fallback;
@@ -174,7 +176,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
     }
 
-    return text.replaceFirst('Error: ', '');
+    return toEnglishMessage(text, fallback: "Payment failed. Please try again.");
   }
 
   void showConfirmDialog() {

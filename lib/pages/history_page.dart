@@ -15,6 +15,7 @@ import '../models/room_model.dart';
 import '../services/auth_service.dart';
 import '../services/receipt_pdf_service.dart';
 import '../utils/booking_status_utils.dart';
+import '../utils/error_message_utils.dart';
 import 'booking/qr_page.dart';
 import 'booking/receipt_pdf_preview_page.dart';
 import 'review/add_review_page.dart';
@@ -107,7 +108,7 @@ class _HistoryPageState extends State<HistoryPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
+      _showErrorMessage(toEnglishMessage(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -172,7 +173,7 @@ class _HistoryPageState extends State<HistoryPage> {
       _showSuccessMessage('Review deleted successfully.');
     } catch (e) {
       if (!mounted) return;
-      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
+      _showErrorMessage(toEnglishMessage(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -240,14 +241,14 @@ class _HistoryPageState extends State<HistoryPage> {
         if (!mounted) return;
 
         _showSuccessMessage(
-          'Add-on berhasil dihapus. Biaya add-on akan dikembalikan.',
+          'Add-on removed successfully. The add-on fee will be refunded.',
         );
       } else {
         _showErrorMessage(_messageFromResponse(response));
       }
     } catch (e) {
       if (!mounted) return;
-      _showErrorMessage(e.toString().replaceFirst('Exception: ', ''));
+      _showErrorMessage(toEnglishMessage(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -442,7 +443,9 @@ class _HistoryPageState extends State<HistoryPage> {
     try {
       final payload = _decodeBody(response.body);
       final message = payload['message']?.toString();
-      if (message != null && message.isNotEmpty) return message;
+      if (message != null && message.isNotEmpty) {
+        return toEnglishMessage(message);
+      }
     } catch (_) {
       // Fall back to a generic status message below.
     }
@@ -478,10 +481,7 @@ class _HistoryPageState extends State<HistoryPage> {
           if (snapshot.hasError) {
             return _HistoryMessage(
               icon: Icons.error_outline,
-              message: snapshot.error.toString().replaceFirst(
-                'Exception: ',
-                '',
-              ),
+              message: toEnglishMessage(snapshot.error),
               actionLabel: 'Try Again',
               onAction: _refreshHistory,
             );
@@ -561,6 +561,7 @@ class _BookingHistoryItem {
     required this.totalPrice,
     required this.selectedAddons,
     required this.paymentMethod,
+    this.receiptDataUrl,
     this.checkIn,
     this.checkOut,
     this.createdAt,
@@ -584,6 +585,7 @@ class _BookingHistoryItem {
   final int totalPrice;
   final List<AddonModel> selectedAddons;
   final String paymentMethod;
+  final String? receiptDataUrl;
   final DateTime? checkIn;
   final DateTime? checkOut;
   final DateTime? createdAt;
@@ -735,6 +737,11 @@ class _BookingHistoryItem {
           : roomPrice + addonPrice + adminFee,
       selectedAddons: selectedAddons,
       paymentMethod: paymentMethod.isEmpty ? 'Paid' : paymentMethod,
+      receiptDataUrl: _firstText([
+        booking['receipt_data_url'],
+        booking['receipt_url'],
+        booking['public_receipt_url'],
+      ]),
       checkIn: checkIn,
       checkOut: checkOut,
       createdAt: _parseDate(booking['created_at']),
@@ -925,6 +932,7 @@ class _HistoryCard extends StatelessWidget {
           checkOut: item.receiptCheckOut,
           selectedAddons: item.selectedAddons,
           paymentMethod: item.paymentMethod,
+          receiptDataUrl: item.receiptDataUrl,
         ),
       ),
     );
