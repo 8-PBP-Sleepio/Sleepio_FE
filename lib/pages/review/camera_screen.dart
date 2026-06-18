@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class CameraScreen extends StatefulWidget {
@@ -13,6 +14,9 @@ class CameraScreen extends StatefulWidget {
 }
 
 class _CameraScreenState extends State<CameraScreen> {
+  static const Color _textBlue = Color(0xFF27345C);
+  static const Color _accentGold = Color(0xFFD6C11B);
+
   CameraController? _cameraController;
   bool _isCameraInitialized = false;
   File? _capturedImage;
@@ -99,7 +103,7 @@ class _CameraScreenState extends State<CameraScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isPreviewMode ? 'Preview' : 'Camera'),
+        title: const Text('Camera'),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context),
@@ -114,18 +118,97 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Widget _buildCameraMode() {
-    return Stack(
+    return Column(
       children: [
-        CameraPreview(_cameraController!),
-        Positioned(
-          bottom: 30,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: FloatingActionButton(
-              onPressed: _takePicture,
-              child: const Icon(Icons.camera_alt, size: 30),
-            ),
+        Expanded(child: CameraPreview(_cameraController!)),
+        Container(
+          width: double.infinity,
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(24, 18, 24, 34),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Document',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Video',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Photo',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: _accentGold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Portrait',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Night',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Center(
+                child: GestureDetector(
+                  onTap: _takePicture,
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFE0E0E0),
+                        width: 5,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF8B929A),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -135,46 +218,64 @@ class _CameraScreenState extends State<CameraScreen> {
   Widget _buildPreviewMode() {
     return Column(
       children: [
-        Expanded(
+        Flexible(
+          flex: 7,
           child: Container(
             width: double.infinity,
             color: Colors.black,
-            child: Image.file(_capturedImage!, fit: BoxFit.contain),
+            child: kIsWeb
+                ? Image.network(_capturedImage!.path, fit: BoxFit.cover)
+                : Image.file(_capturedImage!, fit: BoxFit.cover),
           ),
         ),
-
-        Padding(
-          padding: const EdgeInsets.all(16),
+        SizedBox(
+          height: 64,
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               Expanded(
-                child: ElevatedButton(
+                child: _PreviewActionButton(
+                  label: 'Retry',
                   onPressed: _retakePicture,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('Retry', style: TextStyle(fontSize: 16)),
                 ),
               ),
-              const SizedBox(width: 16),
+              Container(width: 1, color: Colors.black),
               Expanded(
-                child: ElevatedButton(
+                child: _PreviewActionButton(
+                  label: 'Ok',
                   onPressed: _confirmPicture,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text('Ok', style: TextStyle(fontSize: 16)),
                 ),
               ),
             ],
           ),
         ),
+        const Flexible(
+          flex: 3,
+          child: SizedBox.expand(child: ColoredBox(color: Colors.white)),
+        ),
       ],
+    );
+  }
+}
+
+class _PreviewActionButton extends StatelessWidget {
+  const _PreviewActionButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.expand(
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          backgroundColor: const Color(0xFFE1E1E1),
+          foregroundColor: _CameraScreenState._textBlue,
+          shape: const RoundedRectangleBorder(),
+          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        child: Text(label),
+      ),
     );
   }
 }
