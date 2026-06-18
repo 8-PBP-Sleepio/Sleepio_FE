@@ -59,7 +59,12 @@ class BookingStatusUtils {
     DateTime? checkOut,
   }) {
     if (checkOut == null) return false;
-    if (!canReview(bookingStatus) && !isPaid(paymentStatus)) return false;
+    final hasReviewableStatus =
+        canReview(bookingStatus) ||
+        canReview(paymentStatus) ||
+        isPaid(bookingStatus) ||
+        isPaid(paymentStatus);
+    if (!hasReviewableStatus) return false;
 
     final today = _dateOnly(DateTime.now());
     final stayEndDate = _dateOnly(checkOut);
