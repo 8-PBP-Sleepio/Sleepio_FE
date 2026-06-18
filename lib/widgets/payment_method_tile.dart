@@ -1,43 +1,45 @@
-import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+import 'package:flutter/material.dart'; // Import komponen UI Flutter.
+import '../theme/app_colors.dart'; // Import warna tema aplikasi.
 
+// Widget ini menampilkan satu pilihan metode pembayaran.
 class PaymentMethodTile extends StatelessWidget {
-  final String title;
-  final bool isSelected;
-  final VoidCallback onTap;
+  final String title; // Nama metode pembayaran.
+  final bool isSelected; // Menandai apakah metode ini sedang dipilih.
+  final VoidCallback onTap; // Aksi saat tile ditekan.
 
   const PaymentMethodTile({
-    super.key,
-    required this.title,
-    required this.isSelected,
-    required this.onTap,
+    super.key, // Key widget.
+    required this.title, // Menerima nama metode pembayaran.
+    required this.isSelected, // Menerima status terpilih.
+    required this.onTap, // Menerima callback klik.
   });
 
   @override
   Widget build(BuildContext context) {
+    // Membuat tampilan tile metode pembayaran.
     return GestureDetector(
-      onTap: onTap,
+      onTap: onTap, // Jalankan callback saat ditekan.
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        margin: const EdgeInsets.only(bottom: 8), // Jarak bawah antar tile.
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), // Jarak isi tile.
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.secondary : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? AppColors.secondary : Colors.grey.shade100, // Warna berubah saat dipilih.
+          borderRadius: BorderRadius.circular(8), // Sudut tile membulat.
           border: Border.all(
-            color: isSelected ? AppColors.primary : Colors.transparent,
+            color: isSelected ? AppColors.primary : Colors.transparent, // Border aktif jika dipilih.
           ),
         ),
         child: Row(
           children: [
             Icon(
-              Icons.account_balance,
-              size: 18,
-              color: isSelected ? AppColors.primary : Colors.grey,
+              Icons.account_balance, // Ikon metode pembayaran bank.
+              size: 18, // Ukuran ikon.
+              color: isSelected ? AppColors.primary : Colors.grey, // Warna ikon mengikuti status.
             ),
-            const SizedBox(width: 9),
+            const SizedBox(width: 9), // Spasi antara ikon dan teks.
             Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
+              title, // Tampilkan nama metode pembayaran.
+              style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13), // Style teks metode.
             ),
           ],
         ),

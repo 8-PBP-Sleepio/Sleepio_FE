@@ -1,231 +1,232 @@
-import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import '../../models/addon_model.dart';
-import '../../services/auth_service.dart';
-import '../../services/receipt_pdf_service.dart';
-import '../../theme/app_colors.dart';
-import 'receipt_pdf_preview_page.dart';
+import 'package:flutter/material.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'package:qr_flutter/qr_flutter.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../models/addon_model.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../services/auth_service.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../services/receipt_pdf_service.dart'; // Mengimpor dependency yang dibutuhkan.
+import '../../theme/app_colors.dart'; // Mengimpor dependency yang dibutuhkan.
+import 'receipt_pdf_preview_page.dart'; // Mengimpor dependency yang dibutuhkan.
 
-class QrPage extends StatelessWidget {
-  final String bookingCode;
-  final String hotelName;
-  final String hotelAddress;
-  final String roomName;
-  final int nights;
-  final int roomPrice;
-  final int addonPrice;
-  final int adminFee;
-  final int totalPrice;
-  final DateTime checkIn;
-  final DateTime checkOut;
-  final List<AddonModel> selectedAddons;
-  final String paymentMethod;
-  final String? guestName;
+class QrPage extends StatelessWidget { // Mendeklarasikan class.
+  final String bookingCode; // Menyimpan nilai final.
+  final String hotelName; // Menyimpan nilai final.
+  final String hotelAddress; // Menyimpan nilai final.
+  final String roomName; // Menyimpan nilai final.
+  final int nights; // Menyimpan nilai final.
+  final int roomPrice; // Menyimpan nilai final.
+  final int addonPrice; // Menyimpan nilai final.
+  final int adminFee; // Menyimpan nilai final.
+  final int totalPrice; // Menyimpan nilai final.
+  final DateTime checkIn; // Menyimpan nilai final.
+  final DateTime checkOut; // Menyimpan nilai final.
+  final List<AddonModel> selectedAddons; // Menyimpan nilai final.
+  final String paymentMethod; // Menyimpan nilai final.
+  final String? guestName; // Menyimpan nilai final.
 
-  const QrPage({
-    super.key,
-    required this.bookingCode,
-    required this.hotelName,
-    required this.hotelAddress,
-    required this.roomName,
-    required this.nights,
-    required this.roomPrice,
-    required this.addonPrice,
-    required this.adminFee,
-    required this.totalPrice,
-    required this.checkIn,
-    required this.checkOut,
-    required this.selectedAddons,
-    required this.paymentMethod,
-    this.guestName,
-  });
+  const QrPage({ // Mendeklarasikan nilai atau constructor konstan.
+    super.key, // Penjelasan baris kode.
+    required this.bookingCode, // Mengolah data booking.
+    required this.hotelName, // Penjelasan baris kode.
+    required this.hotelAddress, // Penjelasan baris kode.
+    required this.roomName, // Penjelasan baris kode.
+    required this.nights, // Penjelasan baris kode.
+    required this.roomPrice, // Penjelasan baris kode.
+    required this.addonPrice, // Penjelasan baris kode.
+    required this.adminFee, // Penjelasan baris kode.
+    required this.totalPrice, // Penjelasan baris kode.
+    required this.checkIn, // Penjelasan baris kode.
+    required this.checkOut, // Penjelasan baris kode.
+    required this.selectedAddons, // Penjelasan baris kode.
+    required this.paymentMethod, // Penjelasan baris kode.
+    this.guestName, // Penjelasan baris kode.
+  }); // Penjelasan baris kode.
 
-  ReceiptPdfData get _receiptData => ReceiptPdfData(
-    bookingCode: bookingCode,
-    hotelName: hotelName,
-    hotelAddress: hotelAddress,
-    roomName: roomName,
-    nights: nights,
-    roomPrice: roomPrice,
-    adminFee: adminFee,
-    addonPrice: addonPrice,
-    totalPrice: totalPrice,
-    checkIn: checkIn,
-    checkOut: checkOut,
-    selectedAddons: selectedAddons,
-    guestName: _guestName,
-    guestEmail: _userValue(const ['email'], '-'),
-    guestPhone: _userValue(const ['phone', 'phone_number', 'no_hp'], '-'),
-    paymentMethod: paymentMethod,
-  );
+  ReceiptPdfData get _receiptData => ReceiptPdfData( // Penjelasan baris kode.
+    bookingCode: bookingCode, // Mengolah data booking.
+    hotelName: hotelName, // Penjelasan baris kode.
+    hotelAddress: hotelAddress, // Penjelasan baris kode.
+    roomName: roomName, // Penjelasan baris kode.
+    nights: nights, // Penjelasan baris kode.
+    roomPrice: roomPrice, // Penjelasan baris kode.
+    adminFee: adminFee, // Penjelasan baris kode.
+    addonPrice: addonPrice, // Penjelasan baris kode.
+    totalPrice: totalPrice, // Penjelasan baris kode.
+    checkIn: checkIn, // Penjelasan baris kode.
+    checkOut: checkOut, // Penjelasan baris kode.
+    selectedAddons: selectedAddons, // Penjelasan baris kode.
+    guestName: _guestName, // Penjelasan baris kode.
+    guestEmail: _userValue(const ['email'], '-'), // Penjelasan baris kode.
+    guestPhone: _userValue(const ['phone', 'phone_number', 'no_hp'], '-'), // Penjelasan baris kode.
+    paymentMethod: paymentMethod, // Penjelasan baris kode.
+  ); // Menutup blok kode.
 
   String get _guestName =>
-      guestName ?? _userValue(const ['name', 'username'], '-');
+      guestName ?? _userValue(const ['name', 'username'], '-'); // Penjelasan baris kode.
 
-  String _userValue(List<String> keys, String fallback) {
-    final user = AuthService.currentSession?.user;
-    if (user == null) return fallback;
+  String _userValue(List<String> keys, String fallback) { // Penjelasan baris kode.
+    final user = AuthService.currentSession?.user; // Menyimpan nilai final.
+    if (user == null) return fallback; // Mengecek kondisi tertentu.
 
-    for (final key in keys) {
-      final value = user[key]?.toString().trim();
-      if (value != null && value.isNotEmpty) return value;
-    }
+    for (final key in keys) { // Melakukan perulangan data.
+      final value = user[key]?.toString().trim(); // Menyimpan nilai final.
+      if (value != null && value.isNotEmpty) return value; // Mengecek kondisi tertentu.
+    } // Menutup blok kode.
 
-    return fallback;
-  }
+    return fallback; // Mengembalikan nilai dari fungsi.
+  } // Menutup blok kode.
 
-  void _openReceiptPreview(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReceiptPdfPreviewPage(receiptData: _receiptData),
-      ),
-    );
-  }
+  void _openReceiptPreview(BuildContext context) { // Menjalankan aksi tanpa nilai balik.
+    Navigator.push( // Mengatur navigasi halaman.
+      context, // Penjelasan baris kode.
+      MaterialPageRoute( // Penjelasan baris kode.
+        builder: (_) => ReceiptPdfPreviewPage(receiptData: _receiptData), // Penjelasan baris kode.
+      ), // Penjelasan baris kode.
+    ); // Menutup blok kode.
+  } // Menutup blok kode.
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xffF7F7F7),
+  @override // Menimpa method bawaan Flutter.
+  Widget build(BuildContext context) { // Membuat widget tampilan.
+    return Scaffold( // Mengembalikan nilai dari fungsi.
+      backgroundColor: const Color(0xffF7F7F7), // Penjelasan baris kode.
 
-      appBar: AppBar(
-        title: const Text(
-          "QR Booking",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
+      appBar: AppBar( // Penjelasan baris kode.
+        title: const Text( // Menampilkan teks pada UI.
+          "QR Booking", // Mengolah data booking.
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold), // Penjelasan baris kode.
+        ), // Penjelasan baris kode.
 
-        centerTitle: true,
+        centerTitle: true, // Penjelasan baris kode.
 
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.white, // Penjelasan baris kode.
 
-        elevation: 0,
-      ),
+        elevation: 0, // Penjelasan baris kode.
+      ), // Penjelasan baris kode.
 
-      body: Padding(
-        padding: const EdgeInsets.all(18),
+      body: Padding( // Penjelasan baris kode.
+        padding: const EdgeInsets.all(18), // Penjelasan baris kode.
 
-        child: Column(
-          children: [
-            const SizedBox(height: 14),
+        child: Column( // Penjelasan baris kode.
+          children: [ // Penjelasan baris kode.
+            const SizedBox(height: 14), // Mendeklarasikan nilai atau constructor konstan.
 
             // QR CARD
-            Container(
-              width: double.infinity,
+            Container( // Penjelasan baris kode.
+              width: double.infinity, // Penjelasan baris kode.
 
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(14), // Penjelasan baris kode.
 
-              decoration: BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration( // Penjelasan baris kode.
+                color: Colors.white, // Penjelasan baris kode.
 
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
 
-                boxShadow: [
-                  BoxShadow(
-                    blurRadius: 12,
-                    color: Colors.black.withValues(alpha: 0.05),
-                  ),
-                ],
-              ),
+                boxShadow: [ // Penjelasan baris kode.
+                  BoxShadow( // Penjelasan baris kode.
+                    blurRadius: 12, // Penjelasan baris kode.
+                    color: Colors.black.withValues(alpha: 0.05), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
+                ], // Menutup blok kode.
+              ), // Penjelasan baris kode.
 
-              child: Column(
-                children: [
+              child: Column( // Penjelasan baris kode.
+                children: [ // Penjelasan baris kode.
                   // QR
-                  QrImageView(
-                    data: bookingCode,
-                    version: QrVersions.auto,
-                    size: 176,
-                  ),
+                  QrImageView( // Penjelasan baris kode.
+                    data: bookingCode, // Mengolah data booking.
+                    version: QrVersions.auto, // Penjelasan baris kode.
+                    size: 176, // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 12), // Mendeklarasikan nilai atau constructor konstan.
 
-                  Text(
-                    bookingCode,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  Text( // Menampilkan teks pada UI.
+                    bookingCode, // Mengolah data booking.
+                    style: const TextStyle( // Penjelasan baris kode.
+                      fontSize: 15, // Penjelasan baris kode.
+                      fontWeight: FontWeight.bold, // Penjelasan baris kode.
+                    ), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 14), // Mendeklarasikan nilai atau constructor konstan.
 
-                  Divider(color: Colors.grey.shade300),
+                  Divider(color: Colors.grey.shade300), // Penjelasan baris kode.
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 14), // Mendeklarasikan nilai atau constructor konstan.
 
                   // DETAIL
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Align( // Penjelasan baris kode.
+                    alignment: Alignment.centerLeft, // Penjelasan baris kode.
 
-                    child: Text(
-                      _guestName,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xff1E2A5A),
-                      ),
-                    ),
-                  ),
+                    child: Text( // Menampilkan teks pada UI.
+                      _guestName, // Penjelasan baris kode.
+                      style: TextStyle( // Penjelasan baris kode.
+                        fontSize: 18, // Penjelasan baris kode.
+                        fontWeight: FontWeight.bold, // Penjelasan baris kode.
+                        color: Color(0xff1E2A5A), // Penjelasan baris kode.
+                      ), // Penjelasan baris kode.
+                    ), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 10), // Mendeklarasikan nilai atau constructor konstan.
 
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Align( // Penjelasan baris kode.
+                    alignment: Alignment.centerLeft, // Penjelasan baris kode.
 
-                    child: Text(
-                      hotelName,
-                      style: TextStyle(fontSize: 13, color: Colors.black87),
-                    ),
-                  ),
+                    child: Text( // Menampilkan teks pada UI.
+                      hotelName, // Penjelasan baris kode.
+                      style: TextStyle(fontSize: 13, color: Colors.black87), // Penjelasan baris kode.
+                    ), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 8), // Mendeklarasikan nilai atau constructor konstan.
 
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Align( // Penjelasan baris kode.
+                    alignment: Alignment.centerLeft, // Penjelasan baris kode.
 
-                    child: Text(
-                      "${checkIn.day}/${checkIn.month}/${checkIn.year} - ${checkOut.day}/${checkOut.month}/${checkOut.year}",
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                    child: Text( // Menampilkan teks pada UI.
+                      "${checkIn.day}/${checkIn.month}/${checkIn.year} - ${checkOut.day}/${checkOut.month}/${checkOut.year}", // Penjelasan baris kode.
+                      style: TextStyle(fontSize: 13, color: Colors.black54), // Penjelasan baris kode.
+                    ), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
+                ], // Menutup blok kode.
+              ), // Penjelasan baris kode.
+            ), // Penjelasan baris kode.
 
-            const Spacer(),
+            const Spacer(), // Mendeklarasikan nilai atau constructor konstan.
 
             // BUTTON
-            SizedBox(
-              width: double.infinity,
-              height: 48,
+            SizedBox( // Penjelasan baris kode.
+              width: double.infinity, // Penjelasan baris kode.
+              height: 48, // Penjelasan baris kode.
 
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+              child: ElevatedButton( // Penjelasan baris kode.
+                style: ElevatedButton.styleFrom( // Penjelasan baris kode.
+                  backgroundColor: AppColors.primary, // Penjelasan baris kode.
 
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  shape: RoundedRectangleBorder( // Penjelasan baris kode.
+                    borderRadius: BorderRadius.circular(8), // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
 
-                  elevation: 4,
-                ),
+                  elevation: 4, // Penjelasan baris kode.
+                ), // Penjelasan baris kode.
 
-                onPressed: () => _openReceiptPreview(context),
+                onPressed: () => _openReceiptPreview(context), // Penjelasan baris kode.
 
-                child: const Text(
-                  "Preview PDF",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
+                child: const Text( // Menampilkan teks pada UI.
+                  "Preview PDF", // Penjelasan baris kode.
+                  style: TextStyle( // Penjelasan baris kode.
+                    color: Colors.white, // Penjelasan baris kode.
+                    fontSize: 14, // Penjelasan baris kode.
+                    fontWeight: FontWeight.bold, // Penjelasan baris kode.
+                  ), // Penjelasan baris kode.
+                ), // Penjelasan baris kode.
+              ), // Penjelasan baris kode.
+            ), // Penjelasan baris kode.
 
-            const SizedBox(height: 14),
-          ],
-        ),
-      ),
-    );
-  }
-}
+            const SizedBox(height: 14), // Mendeklarasikan nilai atau constructor konstan.
+          ], // Menutup blok kode.
+        ), // Penjelasan baris kode.
+      ), // Penjelasan baris kode.
+    ); // Menutup blok kode.
+  } // Menutup blok kode.
+} // Menutup blok kode.
+
