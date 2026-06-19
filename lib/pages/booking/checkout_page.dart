@@ -47,6 +47,7 @@ class CheckoutPage extends StatefulWidget {
     required this.selectedAddons,
   });
 
+  // Membuat state untuk menyimpan pilihan payment dan proses checkout booking.
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
 }
@@ -159,6 +160,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  // Mengambil pesan error dari payload payment backend.
   String _messageFromPayload(dynamic payload, {required String fallback}) {
     // Backend kadang mengirim error sebagai message biasa,
     // kadang sebagai errors[field], jadi helper ini mengambil pesan paling mudah dibaca.
@@ -179,6 +181,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return fallback;
   }
 
+  // Membersihkan error payment sebelum ditampilkan ke user.
   String _cleanErrorMessage(Object error) {
     // Error dari client bisa berupa JSON string atau Exception biasa.
     // Kalau JSON, parse agar user melihat pesan backend, bukan teks mentah.
@@ -197,6 +200,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return text.replaceFirst('Error: ', '');
   }
 
+  // Menampilkan dialog konfirmasi sebelum payment booking dibuat.
   void showConfirmDialog() {
     // Dialog ini menjadi konfirmasi terakhir sebelum payment dibuat di backend.
     showDialog(
@@ -267,6 +271,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // Menyusun tampilan checkout booking, ringkasan biaya, dan pilihan payment.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

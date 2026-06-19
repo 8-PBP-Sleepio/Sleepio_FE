@@ -8,6 +8,7 @@ class CameraScreen extends StatefulWidget {
 
   final ValueChanged<File> onImageCaptured;
 
+  // Membuat state untuk mengatur preview kamera dan foto yang berhasil diambil.
   @override
   State<CameraScreen> createState() => _CameraScreenState();
 }
@@ -18,12 +19,14 @@ class _CameraScreenState extends State<CameraScreen> {
   File? _capturedImage;
   bool _isPreviewMode = false;
 
+  // Menyiapkan kamera saat halaman kamera pertama kali dibuka.
   @override
   void initState() {
     super.initState();
     _initCamera();
   }
 
+  // Menginisialisasi kamera perangkat agar bisa menampilkan preview.
   Future<void> _initCamera() async {
     try {
       final cameras = await availableCameras();
@@ -51,6 +54,7 @@ class _CameraScreenState extends State<CameraScreen> {
     }
   }
 
+  // Mengambil gambar dari kamera lalu menampilkannya di mode preview.
   Future<void> _takePicture() async {
     try {
       if (_cameraController == null ||
@@ -75,6 +79,7 @@ class _CameraScreenState extends State<CameraScreen> {
     }
   }
 
+  // Menghapus foto sementara agar user bisa mengambil ulang foto.
   void _retakePicture() {
     setState(() {
       _capturedImage = null;
@@ -82,6 +87,7 @@ class _CameraScreenState extends State<CameraScreen> {
     });
   }
 
+  // Mengirim foto yang dipilih kembali ke halaman sebelumnya.
   void _confirmPicture() {
     if (_capturedImage != null) {
       widget.onImageCaptured(_capturedImage!);
@@ -89,12 +95,14 @@ class _CameraScreenState extends State<CameraScreen> {
     }
   }
 
+  // Membersihkan controller kamera saat halaman ditutup.
   @override
   void dispose() {
     _cameraController?.dispose();
     super.dispose();
   }
 
+  // Menentukan tampilan kamera aktif, loading, atau preview foto.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -113,6 +121,7 @@ class _CameraScreenState extends State<CameraScreen> {
     );
   }
 
+  // Membuat tampilan kamera lengkap dengan tombol ambil foto.
   Widget _buildCameraMode() {
     return Stack(
       children: [
@@ -132,6 +141,7 @@ class _CameraScreenState extends State<CameraScreen> {
     );
   }
 
+  // Membuat tampilan preview setelah foto berhasil diambil.
   Widget _buildPreviewMode() {
     return Column(
       children: [

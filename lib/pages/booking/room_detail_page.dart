@@ -9,6 +9,7 @@ class RoomDetailPage extends StatefulWidget {
   const RoomDetailPage({super.key, required this.roomData});
   final Map<String, dynamic> roomData; // Data kamar dari hotel detail yang dipakai untuk preview dan prefill booking.
 
+  // Membuat state untuk mengatur carousel gambar dan data detail kamar.
   @override
   State<RoomDetailPage> createState() => _RoomDetailPageState();
 }
@@ -22,6 +23,7 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
   List<String> _roomImages = []; // Daftar URL gambar kamar yang ditampilkan di carousel.
   late PageController _pageController; // Controller carousel gambar kamar.
 
+  // Menyiapkan controller carousel dan mengambil gambar kamar saat halaman dibuka.
   @override
   void initState() {
     super.initState();
@@ -29,6 +31,7 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
     _loadImages();
   }
 
+  // Membersihkan controller carousel saat halaman detail kamar ditutup.
   @override
   void dispose() {
     _pageController.dispose();
@@ -91,6 +94,7 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
     }
   }
 
+  // Menyusun tampilan detail kamar sebelum user lanjut ke BookingPage.
   @override
   Widget build(BuildContext context) {
     // Data dasar kamar dipisahkan di awal build supaya widget di bawah lebih mudah dibaca.
@@ -372,6 +376,7 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
     );
   }
 
+  // Membuat header gambar kamar dengan carousel dan indikator posisi gambar.
   Widget _buildSliverAppBar() {
     return SliverAppBar(
       expandedHeight: 260,
@@ -467,6 +472,7 @@ class _RoomDetailPageState extends State<RoomDetailPage> {
     );
   }
 
+  // Membuat bottom navigation agar user tetap bisa pindah tab dari detail kamar.
   Widget _buildBottomNav() {
     return SleepioBottomNavigationBar(
       currentIndex: 0,

@@ -99,6 +99,7 @@ class QrPage extends StatelessWidget {
     );
   }
 
+  // Menyusun tampilan QR booking dan tombol preview receipt.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

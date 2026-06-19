@@ -30,6 +30,7 @@ class BookingPage extends StatefulWidget {
   final int? initialRoomTypeId; // Tipe kamar awal saat user datang dari RoomDetailPage.
   final int? initialGuestTotal; // Jumlah tamu awal berdasarkan kapasitas kamar dari RoomDetailPage.
 
+  // Membuat state untuk menyimpan dan mengatur perubahan data di halaman booking.
   @override
   State<BookingPage> createState() => _BookingPageState();
 }
@@ -65,6 +66,7 @@ class _BookingPageState extends State<BookingPage> {
     decimalDigits: 0,
   );
 
+  // Mengatur nilai awal halaman saat pertama kali dibuka.
   @override
   void initState() {
     super.initState();
@@ -81,6 +83,7 @@ class _BookingPageState extends State<BookingPage> {
     loadData();
   }
 
+  // Mengambil data hotel, tipe kamar, dan add-on dari backend.
   Future<void> loadData() async {
     // Mengambil data utama halaman booking secara paralel supaya halaman cepat siap dipakai.
     setState(() {
@@ -144,6 +147,7 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  // Menghitung jumlah malam berdasarkan tanggal check-in dan check-out.
   int get nights {
     // Jumlah malam hanya valid jika check-in dan check-out sudah lengkap.
     if (checkIn == null || checkOut == null) {
@@ -156,6 +160,7 @@ class _BookingPageState extends State<BookingPage> {
     return diff < 1 ? 0 : diff;
   }
 
+  // Menghitung total harga add-on yang dipilih user.
   int get addonTotal {
     // Total add-on dihitung dari harga tiap add-on dikali quantity yang dipilih user.
     int total = 0;
@@ -165,6 +170,7 @@ class _BookingPageState extends State<BookingPage> {
     return total;
   }
 
+  // Menghitung total harga kamar dan add-on sebelum masuk checkout.
   int get totalPrice {
     // Total sementara dipakai di bottom bar sebelum booking dikirim ke backend.
     if (roomTypes.isEmpty) return 0;
@@ -173,6 +179,7 @@ class _BookingPageState extends State<BookingPage> {
     return roomTotal + addonTotal;
   }
 
+  // Menampilkan dialog kalender untuk memilih rentang tanggal booking.
   Future<void> pickDateRange() async {
     // Membuka dialog untuk memilih rentang tanggal booking.
     DateTime? tempCheckIn =
@@ -472,6 +479,7 @@ class _BookingPageState extends State<BookingPage> {
                                       calendarBuilders: CalendarBuilders(
                                         // Custom tampilan tanggal di kalender.
                                         defaultBuilder: (context, day, focusedDay) {
+                                          // Tampilan default untuk tanggal biasa yang tidak dipilih.
                                           return Center(
                                             child: SizedBox(
                                               width: 32,
@@ -486,6 +494,7 @@ class _BookingPageState extends State<BookingPage> {
                                         },
                                         selectedBuilder:
                                             (context, day, focusedDay) {
+                                              // Tampilan tanggal yang sedang dipilih.
                                               return Center(
                                                 child: Container(
                                                   width: 32,
@@ -510,6 +519,7 @@ class _BookingPageState extends State<BookingPage> {
                                               );
                                             },
                                         todayBuilder: (context, day, focusedDay) {
+                                          // Tampilan khusus untuk tanggal hari ini.
                                           return Center(
                                             child: Container(
                                               width: 32,
@@ -532,6 +542,7 @@ class _BookingPageState extends State<BookingPage> {
                                         },
                                         rangeStartBuilder:
                                             (context, day, focusedDay) {
+                                              // Tampilan tanggal awal menginap/check-in.
                                               return Center(
                                                 child: Container(
                                                   width: 32,
@@ -557,6 +568,7 @@ class _BookingPageState extends State<BookingPage> {
                                             },
                                         rangeEndBuilder:
                                             (context, day, focusedDay) {
+                                              // Tampilan tanggal akhir menginap/check-out.
                                               return Center(
                                                 child: Container(
                                                   width: 32,
@@ -739,6 +751,7 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
+  // Mengubah DateTime menjadi teks tanggal yang mudah dibaca user.
   String formatDate(DateTime? date) {
     // Helper tampilan tanggal di kartu check-in/check-out.
     if (date == null) {
@@ -749,6 +762,7 @@ class _BookingPageState extends State<BookingPage> {
     ).format(date);
   }
 
+  // Membuat header kecil untuk setiap bagian form booking.
   Widget _sectionHeader(IconData icon, String title) {
     // Header kecil untuk memisahkan section Date, Guest, Room Type, dan Add-on.
     return Row(
@@ -769,6 +783,7 @@ class _BookingPageState extends State<BookingPage> {
     );
   }
 
+  // Memvalidasi input lalu mengirim data booking ke backend.
   Future<void> handleBooking() async {
     // Submit booking setelah user memilih tanggal, tamu, room type, dan add-on.
     if (checkIn == null || checkOut == null) {
@@ -883,6 +898,7 @@ class _BookingPageState extends State<BookingPage> {
     }
   }
 
+  // Mengambil pesan error dari response backend agar bisa ditampilkan ke user.
   String _messageFromResponse(String body) {
     // Mengambil pesan error backend dari format message atau errors[field].
     try {
@@ -911,6 +927,7 @@ class _BookingPageState extends State<BookingPage> {
     return "Failed to create booking. Please try again.";
   }
 
+  // Membersihkan format error lokal sebelum ditampilkan di halaman.
   String _cleanErrorMessage(Object error) {
     // Error lokal dan error JSON backend dibuat seragam sebelum ditampilkan.
     final text = error.toString().replaceFirst(
@@ -922,10 +939,12 @@ class _BookingPageState extends State<BookingPage> {
     return text.replaceFirst('Error: ', '');
   }
 
+  // Menyusun seluruh tampilan halaman booking.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      // AppBar menampilkan judul halaman proses booking.
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -952,6 +971,7 @@ class _BookingPageState extends State<BookingPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // Menampilkan ringkasan hotel yang sedang dipesan.
                         Row( // BAGIAN INFORMASI HOTEL YANG SEDANG DIBOOKING
                           children: [
                             ClipRRect(
@@ -959,6 +979,7 @@ class _BookingPageState extends State<BookingPage> {
                               child:
                                   currentHotel?.thumbnail != null &&
                                       currentHotel!.thumbnail!.isNotEmpty
+                                  // Gambar hotel dari backend jika thumbnail tersedia.
                                   ? Image.network(
                                       currentHotel!.thumbnail!,
                                       width: 56,
@@ -966,6 +987,7 @@ class _BookingPageState extends State<BookingPage> {
                                       fit: BoxFit.cover,
                                       errorBuilder:
                                           (context, error, stackTrace) {
+                                            // Fallback jika gambar hotel gagal dimuat dari URL.
                                             return Container(
                                               width: 56,
                                               height: 56,
@@ -977,6 +999,7 @@ class _BookingPageState extends State<BookingPage> {
                                             );
                                           },
                                     )
+                                  // Fallback jika hotel tidak memiliki thumbnail.
                                   : Container(
                                       width: 56,
                                       height: 56,
@@ -1168,6 +1191,7 @@ class _BookingPageState extends State<BookingPage> {
                           height: 16,
                         ),
                         if (bookingError != null) ...[
+                          // Menampilkan pesan error validasi atau error dari backend.
                           InlineErrorBox(
                             message: bookingError!,
                           ),
@@ -1189,6 +1213,7 @@ class _BookingPageState extends State<BookingPage> {
                             child: DropdownButton<int>(
                               value: guestTotal,
                               isExpanded: true,
+                              // Daftar pilihan jumlah tamu yang tersedia di booking.
                               items: [1, 2, 3, 4, 5, 6].map((value) {
                                 return DropdownMenuItem(
                                   value: value,
@@ -1198,6 +1223,7 @@ class _BookingPageState extends State<BookingPage> {
                                 );
                               }).toList(),
                               onChanged: (value) {
+                                // Saat jumlah tamu berubah, room type difilter ulang sesuai kapasitas.
                                 setState(() {
                                   guestTotal = value ?? 2;
                                   bookingError = null;
@@ -1219,16 +1245,19 @@ class _BookingPageState extends State<BookingPage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
+                            // Membuat kartu untuk setiap tipe kamar yang lolos filter jumlah tamu.
                             return RoomTypeCard(
                               roomType: roomTypes[index],
                               isSelected: selectedRoomType == index,
                               onTap: () {
+                                // Memilih room type yang akan dipakai untuk booking.
                                 setState(() {
                                   selectedRoomType = index;
                                   bookingError = null;
                                 });
                               },
                               onUnavailableTap: () {
+                                // Menampilkan alasan room type tidak bisa dipilih.
                                 final roomType =
                                     roomTypes[index];
                                 setState(() {
@@ -1255,14 +1284,17 @@ class _BookingPageState extends State<BookingPage> {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemBuilder: (context, index) {
+                            // Membuat kartu add-on dan mengatur jumlah yang dipilih user.
                             return AddonCard(
                               addon: addons[index],
                               onAdd: () {
+                                // Menambah quantity add-on.
                                 setState(() {
                                   addons[index].qty++;
                                 });
                               },
                               onRemove: () {
+                                // Mengurangi quantity add-on jika masih lebih dari nol.
                                 if (addons[index].qty > 0) {
                                   setState(() {
                                     addons[index].qty--;
@@ -1318,10 +1350,12 @@ class _BookingPageState extends State<BookingPage> {
                             ),
                           ),
                           onPressed: isBooking
+                              // Tombol dikunci saat request booking sedang berjalan.
                               ? null
                               : handleBooking,
                           child:
                               isBooking
+                              // Loading kecil di tombol saat booking sedang dikirim.
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,

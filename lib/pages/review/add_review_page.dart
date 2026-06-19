@@ -66,6 +66,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
     super.dispose();
   }
 
+  // Memilih sumber foto review dari kamera atau galeri.
   Future<void> _pickImage(ImageSource source) async {
     if (source == ImageSource.camera) {
       await Navigator.push<void>(
@@ -91,6 +92,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
     }
   }
 
+  // Menambahkan foto baru ke daftar review tanpa memasukkan file yang sama dua kali.
   void _addImages(Iterable<File> images) {
     final existingPaths = _selectedImages.map((file) => file.path).toSet();
     final newImages = images
@@ -104,6 +106,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
     });
   }
 
+  // Menampilkan pilihan untuk ambil foto dari kamera atau pilih dari galeri.
   void _showImagePickerOptions() {
     showModalBottomSheet(
       context: context,
@@ -146,6 +149,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
                       ),
                     ),
                     const SizedBox(height: 17),
+                    // Tombol untuk membuka kamera dan mengambil foto review baru.
                     _PhotoActionButton(
                       icon: Icons.camera_alt_outlined,
                       label: 'Take Photo',
@@ -158,6 +162,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
                       },
                     ),
                     const SizedBox(height: 8),
+                    // Tombol untuk memilih satu atau beberapa foto review dari galeri.
                     _PhotoActionButton(
                       icon: Icons.photo_library_outlined,
                       label: 'Add Photos From Gallery',

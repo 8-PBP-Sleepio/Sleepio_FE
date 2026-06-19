@@ -553,6 +553,7 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  // Menampilkan pilihan untuk mengganti foto profil lewat kamera atau galeri.
   void _showImagePickerDialog() {
     showModalBottomSheet(
       context: context,
@@ -584,6 +585,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
               const SizedBox(height: 20),
+              // Opsi kamera untuk mengambil foto profil baru secara langsung.
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
@@ -606,6 +608,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   _openCamera();
                 },
               ),
+              // Opsi galeri untuk memilih foto profil dari penyimpanan perangkat.
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(10),
@@ -636,6 +639,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // Membuka halaman kamera untuk mengambil foto profil baru.
   Future<void> _openCamera() async {
     await Navigator.push(
       context,
@@ -649,6 +653,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  // Memilih foto profil dari galeri lalu memotongnya menjadi rasio persegi.
   Future<void> _pickImageFromGallery() async {
     try {
       final pickedFile = await ImagePicker().pickImage(
@@ -703,6 +708,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Mengunggah foto profil baru dan menyimpan cache lokalnya.
   Future<void> _uploadProfilePhoto(String imagePath) async {
     if (!mounted) return;
 
@@ -746,6 +752,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  // Menampilkan pesan gagal saat proses pilih atau upload foto profil bermasalah.
   void _showPhotoError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

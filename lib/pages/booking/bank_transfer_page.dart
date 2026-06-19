@@ -40,6 +40,7 @@ class BankTransferPage extends StatefulWidget {
     required this.paymentMethod,
   });
 
+  // Membuat state untuk menjalankan timer simulasi transfer booking.
   @override
   State<BankTransferPage> createState() => _BankTransferPageState();
 }
@@ -53,6 +54,7 @@ class _BankTransferPageState extends State<BankTransferPage> {
     decimalDigits: 0,
   );
 
+  // Memulai countdown saat halaman transfer bank dibuka.
   @override
   void initState() {
     super.initState();
@@ -94,12 +96,14 @@ class _BankTransferPageState extends State<BankTransferPage> {
     });
   }
 
+  // Menghentikan timer agar tidak berjalan setelah halaman ditutup.
   @override
   void dispose() {
     timer?.cancel();
     super.dispose();
   }
 
+  // Menyusun tampilan instruksi transfer bank untuk pembayaran booking.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

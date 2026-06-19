@@ -40,6 +40,7 @@ class QRISPaymentPage extends StatefulWidget {
     required this.paymentMethod,
   });
 
+  // Membuat state untuk menjalankan timer simulasi pembayaran QRIS.
   @override
   State<QRISPaymentPage> createState() => _QRISPaymentPageState();
 }
@@ -54,6 +55,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
     decimalDigits: 0,
   );
 
+  // Memulai countdown saat halaman QRIS dibuka.
   @override
   void initState() {
     super.initState();
@@ -97,6 +99,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
     });
   }
 
+  // Menyusun tampilan instruksi QRIS untuk pembayaran booking.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -224,6 +227,7 @@ class _QRISPaymentPageState extends State<QRISPaymentPage> {
     );
   }
 
+  // Menghentikan timer QRIS saat halaman ditutup.
   @override
   void dispose() {
     timer?.cancel();

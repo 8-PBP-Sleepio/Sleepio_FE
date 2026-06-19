@@ -98,6 +98,7 @@ class PaymentSuccessPage extends StatelessWidget {
     );
   }
 
+  // Menyusun tampilan sukses pembayaran booking beserta akses QR dan receipt.
   @override
   Widget build(BuildContext context) {
     final currency = NumberFormat.currency(

@@ -25,6 +25,7 @@ class ReceiptPdfPreviewPage extends StatelessWidget {
     );
   }
 
+  // Menyusun tampilan preview PDF receipt booking.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
