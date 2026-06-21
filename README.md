@@ -314,6 +314,7 @@ Pendekatan ini membuat kode lebih modular, mudah dipelihara, dan mudah dikembang
 - Proses penting menggunakan transaksi database untuk menjaga konsistensi data.
 
 ## ERD APLIKASI SLEEPIO
+![image_alt] (https://github.com/8-PBP-Sleepio/Sleepio_FE/blob/e492d59bea211d1fdd099b93b3b2ca3555437f1e/ERD_SLEEPIO.png) 
 
 ## LINK FIGMA
 
@@ -366,4 +367,3 @@ https://www.figma.com/design/dfPvqu6ldWE4oDwal6pjSb/PBP-Hotel-Kel-8?node-id=0-1&
 - Pengelolaan wishlist (tambah/hapus hotel dari wishlist).
 - Halaman penulisan dan pengelolaan review pengguna dari sisi Flutter (form input rating, komentar, dan unggah foto review).
 
-## KENDALA DAN SOLUSI
